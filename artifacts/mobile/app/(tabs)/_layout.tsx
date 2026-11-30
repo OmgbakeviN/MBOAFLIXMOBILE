@@ -22,6 +22,7 @@ export default function TabLayout() {
   return (
     <View style={styles.root}>
       <Tabs
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
 
@@ -82,11 +83,12 @@ export default function TabLayout() {
           ),
 
           tabBarLabelStyle: {
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: '600',
           },
 
           tabBarItemStyle: {
+            minWidth: 0,
             borderRadius: 20,
           },
         }}
@@ -106,15 +108,11 @@ export default function TabLayout() {
         />
 
         <Tabs.Screen
-          name="explore"
+          name="trip"
           options={{
-            title: t('common.explore'),
+            title: t('v2.tripTab'),
             tabBarIcon: ({ color, size }) => (
-              <Feather
-                name="search"
-                size={size ?? 21}
-                color={color}
-              />
+              <Feather name="plane" size={size ?? 21} color={color} />
             ),
           }}
         />
@@ -134,6 +132,16 @@ export default function TabLayout() {
         />
 
         <Tabs.Screen
+          name="campus"
+          options={{
+            title: t('v2.campusTab'),
+            tabBarIcon: ({ color, size }) => (
+              <Feather name="graduation-cap" size={size ?? 21} color={color} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
           name="profile"
           options={{
             title: t('common.profile'),
@@ -146,6 +154,8 @@ export default function TabLayout() {
             ),
           }}
         />
+        {/* Keep the existing search route, but remove it from the tab bar. */}
+        <Tabs.Screen name="explore" options={{ href: null }} />
       </Tabs>
 
       <NkapFloatingButton />

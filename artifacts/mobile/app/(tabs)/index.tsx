@@ -34,6 +34,7 @@ import { HeroBanner } from '@/components/HeroBanner';
 import { MovieCard } from '@/components/MovieCard';
 
 import { SectionTitle } from '@/components/SectionTitle';
+import { V2FeatureCard } from '@/components/V2FeatureCard';
 
 import { CATEGORIES } from '@/data/categories';
 import { DOCUMENTARIES } from '@/data/documentaries';
@@ -288,6 +289,35 @@ export default function HomeScreen() {
               )
             )}
           </ScrollView>
+        </View>
+
+        {/* V2 discovery cards — existing cinema sections remain unchanged. */}
+        <View style={styles.v2Cards}>
+          <V2FeatureCard
+            icon="map-pin"
+            eyebrow={t('v2.filmEyebrow')}
+            title={t('v2.filmTitle')}
+            description={t('v2.filmDescription')}
+            action={t('v2.filmAction')}
+            onPress={() => router.push('/trip')}
+          />
+          <V2FeatureCard
+            purple
+            icon="graduation-cap"
+            eyebrow={t('v2.campusEyebrow')}
+            title={t('v2.campusTitle')}
+            description={t('v2.campusDescription')}
+            action={t('v2.campusAction')}
+            onPress={() => router.push('/campus')}
+          />
+          <V2FeatureCard
+            icon="book-open"
+            eyebrow={t('v2.kitEyebrow')}
+            title={t('v2.kitTitle')}
+            description={t('v2.kitDescription')}
+            action={t('v2.kitAction')}
+            onPress={() => router.push('/shop')}
+          />
         </View>
 
         {/* CULTURE PROMOTION */}
@@ -671,6 +701,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
 
     paddingRight: 5,
+  },
+
+  v2Cards: {
+    marginHorizontal: 18,
+    marginTop: 24,
+    gap: 12,
   },
 
   cultureCard: {

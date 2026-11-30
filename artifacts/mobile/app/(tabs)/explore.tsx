@@ -221,19 +221,20 @@ export default function ExploreScreen() {
                 </Text>
               </View>
 
-              <View
-                style={
-                  styles.headerIcon
-                }
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('common.home')}
+                onPress={() => router.navigate('/')}
+                style={styles.headerIcon}
               >
                 <Feather
-                  name="compass"
+                  name="home"
                   size={21}
                   color={
                     THEME.gold
                   }
                 />
-              </View>
+              </Pressable>
             </View>
 
             {/* SEARCH */}

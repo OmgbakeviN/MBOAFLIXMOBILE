@@ -59,6 +59,11 @@ function RootNavigator() {
       />
 
       <Stack.Screen
+        name="shop"
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
         name="settings"
         options={{
           headerShown: false,
