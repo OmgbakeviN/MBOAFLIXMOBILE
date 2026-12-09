@@ -102,9 +102,11 @@ export const en = {
     subtitle:
       'Explore music, dance, traditions, art and the stories that connect generations across Cameroon.',
     cuisineEyebrow: 'CAMEROONIAN CUISINE',
+    cuisineExisting: 'EXISTING',
+    cuisineAction: 'See the dishes',
     tasteCameroon: 'Taste Cameroon',
     cuisineDescription:
-      'Ndolé, Eru, Koki, Kondré and more regional dishes.',
+      'Ndolé, Eru, Koki, Kondré and many other regional specialties.',
     culturalStories: 'Cultural Stories',
     stories_one: '{{count}} story',
     stories_other: '{{count}} stories',

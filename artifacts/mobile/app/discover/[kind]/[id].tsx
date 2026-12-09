@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Feather from '@/components/FeatherCompat';
+import { CampusCard, CultureTripCard } from '@/features/culture/CultureCards';
+import { RecipePanel } from '@/features/culture/RecipePanel';
 import { THEME } from '@/constants/theme';
 import {
   CULTURE_ITEMS,
@@ -41,7 +43,6 @@ import {
   documentaryDescription,
   documentaryTitle,
   foodDescription,
-  foodIngredients,
   foodRegion,
   localizedText,
 } from '@/utils/localizedContent';
@@ -165,6 +166,8 @@ function CultureDetail({ item }: { item: CultureItem }) {
           ))}
         </RelatedSection>
       )}
+      <CultureTripCard />
+      <CampusCard kind="site" />
     </DetailShell>
   );
 }
@@ -198,19 +201,7 @@ function FoodDetail({ food }: { food: FoodItem }) {
         region={foodRegion(t, food) || undefined}
       />
 
-      <InfoSection title={t('details.ingredients')}>
-        <View style={styles.ingredientsCard}>
-          <Feather
-            name="coffee"
-            size={18}
-            color={THEME.gold}
-          />
-
-          <Text style={styles.ingredientsText}>
-            {foodIngredients(food)}
-          </Text>
-        </View>
-      </InfoSection>
+      <RecipePanel food={food} />
 
       <SourcesBlock
         sources={food.sources}
@@ -237,6 +228,7 @@ function FoodDetail({ food }: { food: FoodItem }) {
           ))}
         </RelatedSection>
       )}
+      <CampusCard kind="food" />
     </DetailShell>
   );
 }
@@ -351,6 +343,8 @@ function DocumentaryDetail({
           ))}
         </RelatedSection>
       )}
+      <CultureTripCard />
+      <CampusCard kind="site" />
     </DetailShell>
   );
 }

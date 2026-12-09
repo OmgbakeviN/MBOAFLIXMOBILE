@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -12,11 +13,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 interface StoredSettings {
   autoplayVideos: boolean;
   preferCaptions: boolean;
+  dataSaver: boolean;
 }
 
 interface SettingsContextValue
   extends StoredSettings {
   isReady: boolean;
+  setDataSaver: (value: boolean) => Promise<void>;
   setAutoplayVideos: (
     value: boolean
   ) => Promise<void>;
@@ -32,6 +35,7 @@ const STORAGE_KEY =
 const DEFAULT_SETTINGS: StoredSettings = {
   autoplayVideos: false,
   preferCaptions: false,
+  dataSaver: false,
 };
 
 const SettingsContext =
@@ -49,6 +53,9 @@ export function SettingsProvider({
       DEFAULT_SETTINGS
     );
 
+  const current = useRef(DEFAULT_SETTINGS);
+  const writes = useRef<Promise<void>>(Promise.resolve());
+
   const [isReady, setIsReady] =
     useState(false);
 
@@ -65,7 +72,7 @@ export function SettingsProvider({
             stored
           ) as Partial<StoredSettings>;
 
-          setSettings({
+          const restored = {
             autoplayVideos:
               typeof parsed.autoplayVideos ===
               'boolean'
@@ -76,7 +83,10 @@ export function SettingsProvider({
               'boolean'
                 ? parsed.preferCaptions
                 : DEFAULT_SETTINGS.preferCaptions,
-          });
+            dataSaver: parsed.dataSaver === true,
+          };
+          current.current = restored;
+          setSettings(restored);
         }
       } catch (error) {
         console.warn(
@@ -91,53 +101,41 @@ export function SettingsProvider({
     restore();
   }, []);
 
-  const persist = async (
-    next: StoredSettings
-  ) => {
+  const persist = async (patch: Partial<StoredSettings>) => {
+    const next = { ...current.current, ...patch };
+    current.current = next;
     setSettings(next);
-
-    try {
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(next)
-      );
-    } catch (error) {
-      console.warn(
-        'Unable to persist MBOA FLIX settings.',
-        error
-      );
-    }
-  };
-
-  const setAutoplayVideos = async (
-    value: boolean
-  ) => {
-    await persist({
-      ...settings,
-      autoplayVideos: value,
+    writes.current = writes.current.then(async () => {
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (error) {
+        console.warn('Unable to persist MBOA FLIX settings.', error);
+      }
     });
+    await writes.current;
   };
 
-  const setPreferCaptions = async (
-    value: boolean
-  ) => {
-    await persist({
-      ...settings,
-      preferCaptions: value,
-    });
+  const setAutoplayVideos = async (value: boolean) => {
+    if (value && current.current.dataSaver) return;
+    await persist({ autoplayVideos: value });
   };
-
-  const resetPlaybackSettings =
-    async () => {
-      await persist(
-        DEFAULT_SETTINGS
-      );
-    };
+  const setPreferCaptions = async (value: boolean) => {
+    await persist({ preferCaptions: value });
+  };
+  const setDataSaver = async (value: boolean) => {
+    await persist({ dataSaver: value });
+  };
+  const resetPlaybackSettings = async () => {
+    await persist({ autoplayVideos: DEFAULT_SETTINGS.autoplayVideos,
+      preferCaptions: DEFAULT_SETTINGS.preferCaptions });
+  };
 
   const value = useMemo(
     () => ({
       ...settings,
+      autoplayVideos: settings.autoplayVideos && !settings.dataSaver,
       isReady,
+      setDataSaver,
       setAutoplayVideos,
       setPreferCaptions,
       resetPlaybackSettings,

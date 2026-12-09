@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 import {
-  Platform,
+
   Pressable,
   StyleSheet,
   Text,
@@ -54,11 +54,7 @@ export function AuthField({
         <BlurView
           intensity={45}
           tint="dark"
-          experimentalBlurMethod={
-            Platform.OS === 'android'
-              ? 'dimezisBlurView'
-              : undefined
-          }
+          blurMethod="none"
           style={StyleSheet.absoluteFill}
         />
 

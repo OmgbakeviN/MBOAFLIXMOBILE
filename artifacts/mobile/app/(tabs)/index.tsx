@@ -82,11 +82,7 @@ function GlassIconButton({
       <BlurView
         intensity={55}
         tint="dark"
-        experimentalBlurMethod={
-          Platform.OS === 'android'
-            ? 'dimezisBlurView'
-            : undefined
-        }
+        blurMethod="none"
         style={StyleSheet.absoluteFill}
       />
 
@@ -452,11 +448,7 @@ export default function HomeScreen() {
           <BlurView
             intensity={45}
             tint="dark"
-            experimentalBlurMethod={
-              Platform.OS === 'android'
-                ? 'dimezisBlurView'
-                : undefined
-            }
+            blurMethod="none"
             style={
               StyleSheet.absoluteFill
             }

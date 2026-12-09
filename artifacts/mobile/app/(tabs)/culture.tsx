@@ -19,6 +19,7 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CultureAdditions } from '@/features/culture/CultureCards';
 import { THEME } from '@/constants/theme';
 import { cultureCategoryLabel, cultureDescription, cultureTitle, localizedText } from '@/utils/localizedContent';
 import { CULTURE_ITEMS } from '@/data/culture';
@@ -118,26 +119,12 @@ export default function CultureScreen() {
           </Text>
         </View>
 
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(
-              Haptics
-                .ImpactFeedbackStyle
-                .Light
-            );
-
-            router.push('/food');
-          }}
-          style={({ pressed }) => [
-            styles.foodGateway,
-            pressed && styles.pressed,
-          ]}
-        >
+        <View style={styles.foodGateway}>
           <LinearGradient
             colors={[
-              '#2B1705',
-              '#151008',
-              '#080808',
+              '#292212',
+              '#1C190D',
+              '#16150D',
             ]}
             start={{
               x: 0,
@@ -150,38 +137,19 @@ export default function CultureScreen() {
             style={StyleSheet.absoluteFill}
           />
 
-          <View style={styles.foodGlow} />
-
-          <View style={styles.foodIcon}>
-            <Feather
-              name="coffee"
-              size={25}
-              color={THEME.gold}
-            />
-          </View>
-
-          <View style={styles.foodTextBlock}>
+          <View style={styles.foodTop}>
             <Text style={styles.foodEyebrow}>
               {t('culture.cuisineEyebrow')}
             </Text>
-
-            <Text style={styles.foodTitle}>
-              {t('culture.tasteCameroon')}
-            </Text>
-
-            <Text style={styles.foodDescription}>
-              {t('culture.cuisineDescription')}
-            </Text>
+            <Text style={styles.foodBadge}>{t('culture.cuisineExisting')}</Text>
           </View>
-
-          <View style={styles.foodArrow}>
-            <Feather
-              name="arrow-up-right"
-              size={18}
-              color="#050505"
-            />
-          </View>
-        </Pressable>
+          <Text style={styles.foodTitle}>{t('culture.tasteCameroon')}</Text>
+          <Text style={styles.foodDescription}>{t('culture.cuisineDescription')}</Text>
+          <Pressable accessibilityRole="button" onPress={()=>router.push('/food')}
+            style={({pressed})=>[styles.foodButton,pressed&&styles.pressed]}>
+            <Text style={styles.foodButtonText}>{t('culture.cuisineAction')} ›</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
@@ -350,6 +318,7 @@ export default function CultureScreen() {
             );
           })}
         </View>
+        <CultureAdditions />
       </ScrollView>
     </SafeAreaView>
   );
@@ -394,72 +363,44 @@ const styles = StyleSheet.create({
   },
 
   foodGateway: {
-    minHeight: 180,
     marginHorizontal: 18,
-    borderRadius: 28,
+    borderRadius: 24,
     overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 19,
-    gap: 14,
+    padding: 20,
+    gap: 7,
     borderWidth: 1,
-    borderColor: 'rgba(216,178,92,0.18)',
+    borderColor: '#4A3D25',
   },
-
-  foodGlow: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    right: -65,
-    top: -70,
-    backgroundColor: 'rgba(216,178,92,0.12)',
-  },
-
-  foodIcon: {
-    width: 54,
-    height: 54,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(216,178,92,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(216,178,92,0.18)',
-  },
-
-  foodTextBlock: {
-    flex: 1,
-  },
-
+  foodTop: {flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:9,marginBottom:3},
+  foodBadge: {color:'#F4F1EA',backgroundColor:'#343432',borderRadius:10,paddingHorizontal:8,paddingVertical:3,fontSize:9,fontWeight:'800',letterSpacing:1},
   foodEyebrow: {
-    color: THEME.gold,
-    fontSize: 9,
+    color: '#D8B45A',
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.4,
+    letterSpacing: 1.1,
   },
 
   foodTitle: {
-    color: '#FFFFFF',
-    fontSize: 21,
+    color: '#F4F1EA',
+    fontSize: 24,
     fontWeight: '800',
-    marginTop: 4,
   },
 
   foodDescription: {
-    color: 'rgba(255,255,255,0.50)',
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 6,
+    color: '#D1C8B6',
+    fontSize: 14,
+    lineHeight: 20,
   },
-
-  foodArrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  foodButton: {
+    minHeight: 46,
+    padding: 12,
+    marginTop: 5,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.gold,
+    backgroundColor: '#D8B45A',
   },
+  foodButtonText: {color:'#111111',fontSize:14,fontWeight:'800',textAlign:'center'},
 
   sectionHeader: {
     flexDirection: 'row',

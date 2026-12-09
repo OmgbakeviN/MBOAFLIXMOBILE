@@ -18,6 +18,8 @@ import Feather from '@/components/FeatherCompat';
 import { THEME } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useWatchlist } from '@/context/WatchlistContext';
+import { PassportCard, ProfileOffers, DataSaverCard, ProfilePrivacy } from '@/features/passport/ProfileFeatures';
+import { DiaryPassport } from '@/features/shop/DiaryPassport';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -61,6 +63,9 @@ export default function ProfileScreen() {
             {t('profile.title')}
           </Text>
         </View>
+
+        <PassportCard />
+        <DiaryPassport />
 
         {!isAuthenticated ? (
           <View style={styles.guestCard}>
@@ -153,13 +158,12 @@ export default function ProfileScreen() {
               }
             />
 
-            <ProfileRow
-              icon="credit-card"
-              title={t('profile.subscription')}
-              subtitle={t('profile.subscriptionSubtitle')}
-            />
           </>
         )}
+
+        <ProfileOffers />
+        <DataSaverCard />
+        <ProfilePrivacy />
 
         <ProfileRow
           icon="settings"

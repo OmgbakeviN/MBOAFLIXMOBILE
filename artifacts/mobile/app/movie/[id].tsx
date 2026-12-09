@@ -3,7 +3,7 @@ import React, {
 } from 'react';
 
 import {
-  Platform,
+
   Pressable,
   ScrollView,
   StatusBar,
@@ -37,6 +37,7 @@ import { MovieCard } from '@/components/MovieCard';
 import { MOVIES } from '@/data/movies';
 
 import { THEME } from '@/constants/theme';
+import { CampusCard, FilmLocationsCard } from '@/features/culture/CultureCards';
 import { useWatchlist } from '@/context/WatchlistContext';
 import { formatViews, genreLabel, movieDescription, tagLabel } from '@/utils/localizedContent';
 
@@ -89,11 +90,7 @@ function GlassIconButton({
       <BlurView
         intensity={55}
         tint="dark"
-        experimentalBlurMethod={
-          Platform.OS === 'android'
-            ? 'dimezisBlurView'
-            : undefined
-        }
+        blurMethod="none"
         style={StyleSheet.absoluteFill}
       />
 
@@ -572,6 +569,8 @@ export default function MovieDetailScreen() {
           </View>
 
 
+          <FilmLocationsCard filmId={movie.id} />
+
           {/* ==============================
               SYNOPSIS
           ============================== */}
@@ -601,12 +600,7 @@ export default function MovieDetailScreen() {
             <BlurView
               intensity={40}
               tint="dark"
-              experimentalBlurMethod={
-                Platform.OS ===
-                'android'
-                  ? 'dimezisBlurView'
-                  : undefined
-              }
+              blurMethod="none"
               style={
                 StyleSheet.absoluteFill
               }
@@ -968,6 +962,8 @@ export default function MovieDetailScreen() {
             </ScrollView>
           </View>
 
+
+          <CampusCard kind="film" />
 
           {/* ==============================
               BRAND FOOTER

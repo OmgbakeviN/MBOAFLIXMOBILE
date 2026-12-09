@@ -1,0 +1,423 @@
+diff --git a/artifacts/mobile/app/(tabs)/profile.tsx b/artifacts/mobile/app/(tabs)/profile.tsx
+index f082ad1..264225b 100644
+--- a/artifacts/mobile/app/(tabs)/profile.tsx
++++ b/artifacts/mobile/app/(tabs)/profile.tsx
+@@ -18,6 +18,7 @@ import Feather from '@/components/FeatherCompat';
+ import { THEME } from '@/constants/theme';
+ import { useAuth } from '@/context/AuthContext';
+ import { useWatchlist } from '@/context/WatchlistContext';
++import { PassportCard, ProfileOffers, DataSaverCard, ProfilePrivacy } from '@/features/passport/ProfileFeatures';
+ 
+ export default function ProfileScreen() {
+   const router = useRouter();
+@@ -62,6 +63,8 @@ export default function ProfileScreen() {
+           </Text>
+         </View>
+ 
++        <PassportCard />
++
+         {!isAuthenticated ? (
+           <View style={styles.guestCard}>
+             <View style={styles.avatar}>
+@@ -153,14 +156,13 @@ export default function ProfileScreen() {
+               }
+             />
+ 
+-            <ProfileRow
+-              icon="credit-card"
+-              title={t('profile.subscription')}
+-              subtitle={t('profile.subscriptionSubtitle')}
+-            />
+           </>
+         )}
+ 
++        <ProfileOffers />
++        <DataSaverCard />
++        <ProfilePrivacy />
++
+         <ProfileRow
+           icon="settings"
+           title={t('profile.settings')}
+diff --git a/artifacts/mobile/app/settings.tsx b/artifacts/mobile/app/settings.tsx
+index 2988fba..c558dae 100644
+--- a/artifacts/mobile/app/settings.tsx
++++ b/artifacts/mobile/app/settings.tsx
+@@ -24,6 +24,7 @@ import {
+   useLanguage,
+ } from '@/context/LanguageContext';
+ import { useSettings } from '@/context/SettingsContext';
++import { COPY as PROFILE_COPY } from '@/features/passport/copy';
+ 
+ export default function SettingsScreen() {
+   const router = useRouter();
+@@ -37,17 +38,23 @@ export default function SettingsScreen() {
+ 
+   const {
+     language,
++    currentLanguage,
+     changeLanguage,
+   } = useLanguage();
+ 
+   const {
+     autoplayVideos,
++    dataSaver,
++    isReady: settingsReady,
++    setDataSaver,
+     preferCaptions,
+     setAutoplayVideos,
+     setPreferCaptions,
+     resetPlaybackSettings,
+   } = useSettings();
+ 
++  const profileCopy = PROFILE_COPY[currentLanguage];
++
+   const version =
+     Constants.expoConfig?.version ??
+     '1.0.0';
+@@ -157,10 +164,20 @@ export default function SettingsScreen() {
+           title={t('settings.playback')}
+           subtitle={t('settings.playbackDescription')}
+         >
++          <ToggleRow
++            icon="sliders"
++            title={profileCopy.saver}
++            subtitle={profileCopy.saverDesc}
++            value={dataSaver}
++            disabled={!settingsReady}
++            onValueChange={setDataSaver}
++          />
++
+           <ToggleRow
+             icon="play"
+             title={t('settings.autoplay')}
+-            subtitle={t('settings.autoplayDescription')}
++            subtitle={dataSaver ? profileCopy.saverLock : t('settings.autoplayDescription')}
++            disabled={dataSaver || !settingsReady}
+             value={autoplayVideos}
+             onValueChange={setAutoplayVideos}
+           />
+@@ -342,11 +359,13 @@ function ToggleRow({
+   subtitle,
+   value,
+   onValueChange,
++  disabled = false,
+ }: {
+   icon: keyof typeof Feather.glyphMap;
+   title: string;
+   subtitle: string;
+   value: boolean;
++  disabled?: boolean;
+   onValueChange: (
+     value: boolean
+   ) => Promise<void>;
+@@ -372,6 +391,7 @@ function ToggleRow({
+ 
+       <Switch
+         value={value}
++        disabled={disabled}
+         onValueChange={(next) => {
+           Haptics.selectionAsync();
+           onValueChange(next);
+diff --git a/artifacts/mobile/context/SettingsContext.tsx b/artifacts/mobile/context/SettingsContext.tsx
+index 290baf3..7c36c15 100644
+--- a/artifacts/mobile/context/SettingsContext.tsx
++++ b/artifacts/mobile/context/SettingsContext.tsx
+@@ -4,6 +4,7 @@ import React, {
+   useContext,
+   useEffect,
+   useMemo,
++  useRef,
+   useState,
+ } from 'react';
+ 
+@@ -12,11 +13,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
+ interface StoredSettings {
+   autoplayVideos: boolean;
+   preferCaptions: boolean;
++  dataSaver: boolean;
+ }
+ 
+ interface SettingsContextValue
+   extends StoredSettings {
+   isReady: boolean;
++  setDataSaver: (value: boolean) => Promise<void>;
+   setAutoplayVideos: (
+     value: boolean
+   ) => Promise<void>;
+@@ -32,6 +35,7 @@ const STORAGE_KEY =
+ const DEFAULT_SETTINGS: StoredSettings = {
+   autoplayVideos: false,
+   preferCaptions: false,
++  dataSaver: false,
+ };
+ 
+ const SettingsContext =
+@@ -49,6 +53,9 @@ export function SettingsProvider({
+       DEFAULT_SETTINGS
+     );
+ 
++  const current = useRef(DEFAULT_SETTINGS);
++  const writes = useRef<Promise<void>>(Promise.resolve());
++
+   const [isReady, setIsReady] =
+     useState(false);
+ 
+@@ -65,7 +72,7 @@ export function SettingsProvider({
+             stored
+           ) as Partial<StoredSettings>;
+ 
+-          setSettings({
++          const restored = {
+             autoplayVideos:
+               typeof parsed.autoplayVideos ===
+               'boolean'
+@@ -76,7 +83,10 @@ export function SettingsProvider({
+               'boolean'
+                 ? parsed.preferCaptions
+                 : DEFAULT_SETTINGS.preferCaptions,
+-          });
++            dataSaver: parsed.dataSaver === true,
++          };
++          current.current = restored;
++          setSettings(restored);
+         }
+       } catch (error) {
+         console.warn(
+@@ -91,53 +101,41 @@ export function SettingsProvider({
+     restore();
+   }, []);
+ 
+-  const persist = async (
+-    next: StoredSettings
+-  ) => {
++  const persist = async (patch: Partial<StoredSettings>) => {
++    const next = { ...current.current, ...patch };
++    current.current = next;
+     setSettings(next);
+-
+-    try {
+-      await AsyncStorage.setItem(
+-        STORAGE_KEY,
+-        JSON.stringify(next)
+-      );
+-    } catch (error) {
+-      console.warn(
+-        'Unable to persist MBOA FLIX settings.',
+-        error
+-      );
+-    }
+-  };
+-
+-  const setAutoplayVideos = async (
+-    value: boolean
+-  ) => {
+-    await persist({
+-      ...settings,
+-      autoplayVideos: value,
++    writes.current = writes.current.then(async () => {
++      try {
++        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
++      } catch (error) {
++        console.warn('Unable to persist MBOA FLIX settings.', error);
++      }
+     });
++    await writes.current;
+   };
+ 
+-  const setPreferCaptions = async (
+-    value: boolean
+-  ) => {
+-    await persist({
+-      ...settings,
+-      preferCaptions: value,
+-    });
++  const setAutoplayVideos = async (value: boolean) => {
++    if (value && current.current.dataSaver) return;
++    await persist({ autoplayVideos: value });
++  };
++  const setPreferCaptions = async (value: boolean) => {
++    await persist({ preferCaptions: value });
++  };
++  const setDataSaver = async (value: boolean) => {
++    await persist({ dataSaver: value });
++  };
++  const resetPlaybackSettings = async () => {
++    await persist({ autoplayVideos: DEFAULT_SETTINGS.autoplayVideos,
++      preferCaptions: DEFAULT_SETTINGS.preferCaptions });
+   };
+-
+-  const resetPlaybackSettings =
+-    async () => {
+-      await persist(
+-        DEFAULT_SETTINGS
+-      );
+-    };
+ 
+   const value = useMemo(
+     () => ({
+       ...settings,
++      autoplayVideos: settings.autoplayVideos && !settings.dataSaver,
+       isReady,
++      setDataSaver,
+       setAutoplayVideos,
+       setPreferCaptions,
+       resetPlaybackSettings,
+diff --git a/artifacts/mobile/features/passport/ProfileFeatures.tsx b/artifacts/mobile/features/passport/ProfileFeatures.tsx
+new file mode 100644
+index 0000000..16bca2b
+--- /dev/null
++++ b/artifacts/mobile/features/passport/ProfileFeatures.tsx
+@@ -0,0 +1,90 @@
++import React, { useEffect, useRef, useState } from 'react';
++import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++import { LinearGradient } from 'expo-linear-gradient';
++import AsyncStorage from '@react-native-async-storage/async-storage';
++import { useRouter } from 'expo-router';
++import Feather, { FeatherCompatName } from '@/components/FeatherCompat';
++import { THEME } from '@/constants/theme';
++import { useLanguage } from '@/context/LanguageContext';
++import { useSettings } from '@/context/SettingsContext';
++import { CULTURE_ITEMS, FOOD_ITEMS } from '@/data/culture';
++import { COPY } from './copy';
++import { collectRegion, DEMO_KEY, explorerUnlocked, parseCollection, REGIONS, Region, RegionId } from './model';
++
++const GOLD=THEME.gold, TEXT=THEME.text, MUTED='#B5B0A5';
++function Button({label, onPress, icon, secondary=false, disabled=false}:{label:string;onPress:()=>void;icon?:FeatherCompatName;secondary?:boolean;disabled?:boolean}) {
++  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[s.button,secondary&&s.secondary,disabled&&{opacity:0.45},pressed&&{opacity:0.75}]}>
++    {icon&&<Feather name={icon} color={secondary?GOLD:'#111'} size={17}/>}<Text style={[s.buttonText,secondary&&{color:GOLD}]}>{label}</Text>
++  </Pressable>;
++}
++function Sheet({title, close, closeLabel, children}:{title:string;close:()=>void;closeLabel:string;children:React.ReactNode}) {
++  return <Modal visible animationType="slide" onRequestClose={close}><SafeAreaView style={s.safe} edges={['top','bottom']}>
++    <View style={s.header}><Text accessibilityRole="header" style={[s.title,{flex:1}]}>{title}</Text><Pressable style={s.close} accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close}><Feather name="x" color={TEXT} size={22}/></Pressable></View>
++    <ScrollView contentContainerStyle={s.sheetContent} keyboardShouldPersistTaps="handled">{children}</ScrollView>
++  </SafeAreaView></Modal>;
++}
++function useCopy(){const {currentLanguage:lang}=useLanguage();return {lang,c:COPY[lang]};}
++function RegionContent({region,query='',onOpen}:{region:Region;query?:string;onOpen:(path:string)=>void}) {
++  const {lang,c}=useCopy();
++  const stories=CULTURE_ITEMS.filter(x=>(region.stories as readonly string[]).includes(x.id));
++  const dishes=FOOD_ITEMS.filter(x=>(region.dishes as readonly string[]).includes(x.id));
++  const normalize=(str:string)=>str.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
++  const matches=(str:string)=>normalize(str).includes(normalize(query.trim()));
++  const filteredStories=stories.filter(x=>matches(`${x.title[lang]} ${x.region?.[lang]??''}`));
++  const filteredDishes=dishes.filter(x=>matches(`${x.name} ${x.region?.[lang]??''}`));
++  return <>
++    <Text style={s.sectionTitle}>{c.stories}</Text>
++    {filteredStories.length===0?<Text style={s.body}>{query.trim()?c.noResults:c.noStories}</Text>:filteredStories.map(x=><Pressable accessibilityRole="button" key={x.id} style={s.item} onPress={()=>onOpen(`/discover/culture/${x.id}`)}><Feather name="book-open" color={GOLD} size={18}/><View style={{flex:1}}><Text style={s.itemTitle}>{x.title[lang]}</Text><Text style={s.muted}>{x.region?.[lang]}</Text></View><Feather name="chevron-right" color={GOLD} size={17}/></Pressable>)}
++    <Text style={s.sectionTitle}>{c.dishes}</Text>
++    {filteredDishes.length===0?<Text style={s.body}>{query.trim()?c.noResults:c.noDishes}</Text>:filteredDishes.map(x=><Pressable accessibilityRole="button" key={x.id} style={s.item} onPress={()=>onOpen(`/discover/food/${x.id}`)}><Feather name="coffee" color={GOLD} size={18}/><View style={{flex:1}}><Text style={s.itemTitle}>{x.name}</Text><Text style={s.muted}>{x.region?.[lang]}</Text></View><Feather name="chevron-right" color={GOLD} size={17}/></Pressable>)}
++  </>;
++}
++export function PassportCard(){
++  const {lang,c}=useCopy(); const router=useRouter();
++  const [demo,setDemo]=useState(false),[ids,setIds]=useState<RegionId[]>([]),[ready,setReady]=useState(false),[selected,setSelected]=useState<Region|null>(null),[picker,setPicker]=useState(false),[busy,setBusy]=useState(false);
++  const writeLock=useRef(false);
++  useEffect(()=>{let active=true;AsyncStorage.getItem(DEMO_KEY).then(raw=>{if(active)setIds(parseCollection(raw));}).catch(()=>{}).finally(()=>{if(active)setReady(true);});return()=>{active=false;};},[]);
++  async function save(next:RegionId[]){if(!ready||writeLock.current)return;writeLock.current=true;setBusy(true);try{await AsyncStorage.setItem(DEMO_KEY,JSON.stringify(next));setIds(next);}catch{Alert.alert(c.localError);}finally{writeLock.current=false;setBusy(false);}}
++  const count=demo?ids.length:0;
++  function open(path:string){setSelected(null);setPicker(false);router.push(path as never);}
++  return <>
++    <LinearGradient colors={['#2A2210','#12100A']} style={s.passport}>
++      <View style={s.row}><Text style={s.eyebrow}>{c.eyebrow}</Text><Feather name="award" color={GOLD} size={26}/></View>
++      <Text style={s.heroTitle}>{c.passport}</Text><Text style={s.body}>{c.intro}</Text>
++      {demo&&<Text style={s.demo}>{c.demo}</Text>}
++      <View style={s.grid}>{REGIONS.map(r=>{const filled=demo&&ids.includes(r.id);return <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r[lang]} · ${filled?c.preview:c.locked}`} onPress={()=>setSelected(r)} style={s.regionCell}>
++        <View style={[s.regionCircle,filled&&s.regionFilled]}><Feather name={filled?'check':'lock'} color={filled?GOLD:'#80786A'} size={19}/></View><Text numberOfLines={2} style={[s.regionLabel,filled&&{color:GOLD}]}>{lang==='fr'?r.shortFr:r.shortEn}</Text>
++      </Pressable>;})}</View>
++      <View style={s.row}><Text style={s.count}>{count}/10</Text><Text style={[s.body,{flex:1}]}>{demo?c.collected:c.target}</Text></View>
++      <View style={s.track}><View style={[s.fill,{width:`${count*10}%`}]}/></View>
++      {demo&&explorerUnlocked(ids)&&<View style={s.badge}><Feather name="award" size={23} color={GOLD}/><Text style={[s.itemTitle,{flex:1,color:GOLD}]}>{c.unlocked}</Text></View>}
++      <Text style={s.muted}>{demo?c.demoNote:c.real}</Text>
++      <Button label={demo?c.choose:c.enter} disabled={!ready||busy} icon="plus" onPress={()=>demo?setPicker(true):setDemo(true)}/>
++      {demo&&<><Button label={c.exit} secondary disabled={busy} onPress={()=>setDemo(false)}/><Button label={c.reset} secondary disabled={busy||ids.length===0} onPress={()=>Alert.alert(c.reset,c.resetAsk,[{text:c.cancel,style:'cancel'},{text:c.confirm,style:'destructive',onPress:()=>{void save([]);}}])}/></>}
++      <Button label={c.shop} secondary icon="book" onPress={()=>router.push('/shop' as never)}/>
++    </LinearGradient>
++    {picker&&!selected&&<Sheet title={c.choose} close={()=>setPicker(false)} closeLabel={c.close}><Text style={s.demo}>{c.demo}</Text><Text style={s.body}>{c.demoNote}</Text>{REGIONS.map(r=><Pressable key={r.id} style={s.item} onPress={()=>{setPicker(false);setSelected(r);}}><Feather name={ids.includes(r.id)?'check-circle':'plus'} color={GOLD} size={21}/><Text style={[s.itemTitle,{flex:1}]}>{r[lang]}</Text><Feather name="chevron-right" color={GOLD} size={17}/></Pressable>)}</Sheet>}
++    {selected&&<Sheet title={selected[lang]} close={()=>setSelected(null)} closeLabel={c.close}>
++      <View style={s.card}><Text style={s.eyebrow}>{demo?c.demo:c.region}</Text><Text style={s.body}>{demo?c.demoNote:c.realScan}</Text>{demo&&<Button label={ids.includes(selected.id)?c.already:c.collect} disabled={!ready||busy||ids.includes(selected.id)} onPress={()=>{void save(collectRegion(ids,selected.id));}} icon="check"/>}</View>
++      <RegionContent region={selected} onOpen={open}/>
++      <Button label={c.browse} secondary onPress={()=>open('/(tabs)/culture')}/>
++    </Sheet>}
++  </>;
++}
++export function ProfileOffers(){
++  const {lang,c}=useCopy();const router=useRouter();const [sheet,setSheet]=useState<'premium'|'gift'|'village'|null>(null);const [region,setRegion]=useState<Region>(REGIONS[0]);const [query,setQuery]=useState('');
++  function open(path:string){setSheet(null);router.push(path as never);}
++  return <>
++    <View style={s.card}><Text style={s.eyebrow}>{c.premium.toUpperCase()}</Text><View style={s.row}><Text style={[s.title,{flex:1}]}>{c.premiumTitle}</Text><Feather name="star" size={24} color={GOLD}/></View><Text style={s.body}>{c.premiumDesc}</Text><Button label={c.premiumAction} onPress={()=>setSheet('premium')} secondary/></View>
++    <View style={s.card}><Text style={s.eyebrow}>{c.gift.toUpperCase()}</Text><Text style={s.title}>{c.giftTitle}</Text><Text style={s.body}>{c.giftDesc}</Text><Button label={c.giftAction} secondary onPress={()=>setSheet('gift')}/><Button label={c.village} icon="map-pin" onPress={()=>{setQuery('');setSheet('village');}}/></View>
++    {sheet&&<Sheet title={sheet==='premium'?c.premium:sheet==='gift'?c.gift:c.village} close={()=>setSheet(null)} closeLabel={c.close}>
++      {sheet==='village'?<><Text style={s.body}>{c.villageIntro}</Text><View style={s.chips}>{REGIONS.map(r=><Pressable accessibilityRole="button" accessibilityState={{selected:r.id===region.id}} key={r.id} style={[s.chip,r.id===region.id&&s.chipActive]} onPress={()=>setRegion(r)}><Text style={[s.muted,r.id===region.id&&{color:'#111',fontWeight:'800'}]}>{r[lang]}</Text></Pressable>)}</View><TextInput accessibilityLabel={c.search} value={query} onChangeText={setQuery} placeholder={c.search} placeholderTextColor="#8D887F" style={s.input}/><RegionContent region={region} query={query} onOpen={open}/><Text style={s.muted}>{c.villageNote}</Text></>:<><View style={s.card}><Text style={s.eyebrow}>{sheet==='premium'?c.premium:c.gift}</Text>{(sheet==='premium'?c.benefits:c.giftBenefits).map(text=><View key={text} style={s.item}><Feather name="check-circle" color={GOLD} size={19}/><Text style={[s.body,{flex:1}]}>{text}</Text></View>)}<Text style={s.muted}>{sheet==='premium'?c.premiumNote:c.giftNote}</Text></View>{sheet==='gift'&&<Button label={c.village} onPress={()=>{setQuery('');setSheet('village');}}/>}<Button label={c.close} secondary onPress={()=>setSheet(null)}/></>}
++    </Sheet>}
++  </>;
++}
++export function DataSaverCard(){const {c}=useCopy();const {dataSaver,isReady,setDataSaver}=useSettings();return <View style={s.card}><View style={s.row}><View style={{flex:1,gap:5}}><Text style={s.title}>{c.saver}</Text><Text style={s.muted}>{dataSaver?c.saverOn:c.saverOff}</Text></View><Switch accessibilityLabel={c.saver} disabled={!isReady} value={dataSaver} onValueChange={value=>{void setDataSaver(value);}} trackColor={{false:'#333',true:'#735B2D'}} thumbColor={dataSaver?GOLD:'#AAA'}/></View><Text style={s.body}>{c.saverDesc}</Text></View>;}
++export function ProfilePrivacy(){const {c}=useCopy();const router=useRouter();return <View style={s.card}><Pressable style={s.item} onPress={()=>router.push('/privacy' as never)} accessibilityRole="button"><Feather name="shield" color={GOLD} size={20}/><View style={{flex:1}}><Text style={s.itemTitle}>{c.privacy}</Text><Text style={s.muted}>{c.privacyDesc}</Text></View><Feather name="chevron-right" color={GOLD} size={18}/></Pressable><Pressable style={s.item} accessibilityRole="button" onPress={()=>Alert.alert(c.deletion,c.deletionDesc)}><Feather name="info" color={GOLD} size={20}/><Text style={[s.itemTitle,{flex:1}]}>{c.deletion}</Text><Feather name="chevron-right" color={GOLD} size={18}/></Pressable></View>;}
++const s=StyleSheet.create({
++  safe:{flex:1,backgroundColor:THEME.background},header:{flexDirection:'row',alignItems:'center',padding:18,gap:12,borderBottomWidth:1,borderColor:'#262626'},close:{width:44,height:44,borderRadius:15,backgroundColor:'#222',alignItems:'center',justifyContent:'center'},sheetContent:{padding:18,paddingBottom:40,gap:12},passport:{borderRadius:24,borderWidth:1,borderColor:'#4A3D1C',padding:16,gap:12,marginBottom:16},card:{borderRadius:22,borderWidth:1,borderColor:'#303030',backgroundColor:'#151515',padding:16,gap:10,marginBottom:12},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},eyebrow:{color:GOLD,fontSize:11,fontWeight:'800',letterSpacing:1.4},heroTitle:{fontSize:28,fontWeight:'800',color:TEXT},title:{fontSize:21,fontWeight:'800',color:TEXT},sectionTitle:{fontSize:19,fontWeight:'800',color:TEXT,marginTop:8},body:{fontSize:13,lineHeight:20,color:'#D0C8B8'},muted:{fontSize:12,lineHeight:18,color:MUTED},demo:{alignSelf:'flex-start',paddingHorizontal:10,paddingVertical:5,borderRadius:8,backgroundColor:'#50391D',color:'#F3D58A',fontSize:10,fontWeight:'800'},grid:{flexDirection:'row',flexWrap:'wrap',rowGap:14},regionCell:{width:'20%',alignItems:'center',gap:5,paddingHorizontal:2},regionCircle:{width:42,height:42,borderRadius:21,borderWidth:1.5,borderStyle:'dashed',borderColor:'#6D665A',alignItems:'center',justifyContent:'center',backgroundColor:'#15120E'},regionFilled:{borderStyle:'solid',borderColor:GOLD,backgroundColor:'#46391F'},regionLabel:{textAlign:'center',fontSize:10,color:MUTED,fontWeight:'600'},count:{fontSize:27,color:GOLD,fontWeight:'800'},track:{height:8,backgroundColor:'#332B20',borderRadius:6,overflow:'hidden'},fill:{height:8,backgroundColor:GOLD,borderRadius:6},badge:{flexDirection:'row',alignItems:'center',gap:12,borderRadius:12,padding:12,backgroundColor:'#342A16',borderWidth:1,borderColor:GOLD},button:{minHeight:46,paddingHorizontal:12,paddingVertical:11,borderRadius:15,backgroundColor:GOLD,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:8},secondary:{backgroundColor:'#1E1B15',borderWidth:1,borderColor:'#4A3D1C'},buttonText:{color:'#111',fontSize:13,fontWeight:'800',textAlign:'center',flexShrink:1},item:{flexDirection:'row',alignItems:'center',gap:11,minHeight:56,padding:12,backgroundColor:'#1B1B1B',borderRadius:14,borderWidth:1,borderColor:'#2A2A2A'},itemTitle:{fontSize:14,fontWeight:'700',color:TEXT},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},chip:{borderRadius:20,backgroundColor:'#222',paddingHorizontal:13,paddingVertical:9,borderWidth:1,borderColor:'#333'},chipActive:{backgroundColor:GOLD,borderColor:GOLD},input:{borderWidth:1,borderColor:'#333',backgroundColor:'#151515',borderRadius:14,color:TEXT,padding:13,fontSize:14},
++});
+diff --git a/artifacts/mobile/features/passport/copy.ts b/artifacts/mobile/features/passport/copy.ts
+new file mode 100644
+index 0000000..5829ec3
+--- /dev/null
++++ b/artifacts/mobile/features/passport/copy.ts
+@@ -0,0 +1,18 @@
++export const COPY = {
++  fr:{
++    passport:'Mboa Passport', eyebrow:'MBOA BRACELET', intro:'Collectionnez les dix régions du Cameroun et explorez leurs histoires, leurs saveurs et leur patrimoine.',
++    real:'Passeport réel : aucune région vérifiée. Les bracelets et les tampons seront validés par le serveur après intégration.', demo:'MODE DÉMONSTRATION', demoNote:'Collection de test enregistrée sur cet appareil, sans déblocage réel ni avantage commercial.', enter:'Tester le passeport', exit:'Quitter la démonstration', choose:'Simuler un bracelet', reset:'Réinitialiser la collection de test', resetAsk:'Effacer uniquement les régions de démonstration ?', cancel:'Annuler', confirm:'Réinitialiser', collected:'collectées (démo)', target:'10 régions pour atteindre Mboa Explorer.', unlocked:'Mboa Explorer — badge de démonstration', locked:'Non vérifiée', preview:'Collectée en démonstration', region:'Découvrir la région', collect:'Simuler le scan de ce bracelet', already:'Déjà collectée dans la démonstration', realScan:'Les scans NFC réels nécessiteront un build natif et une validation serveur.', shop:'Découvrir le bracelet et le Smart Diary', close:'Fermer', stories:'Histoires et sites', dishes:'Saveurs de la région', noStories:'Aucune histoire associée dans le catalogue local.', noDishes:'Aucun plat associé dans le catalogue local.', noResults:'Aucun résultat dans ce catalogue local.', browse:'Explorer la culture',
++    premium:'Mboa Premium', premiumTitle:'Plus de liberté pour explorer', premiumDesc:'Films sans publicité, contenus autorisés hors ligne et planificateur Nkap complet.', premiumAction:'Découvrir les avantages', premiumNote:'Aperçu de l’offre. Aucun tarif, paiement ou abonnement actif n’est disponible.', benefits:['Films sans publicité (selon licences et intégration)','Téléchargements hors ligne des contenus autorisés','Accès complet au planificateur Nkap'],
++    gift:'Diaspora Gift', giftTitle:'Offrez le Cameroun à un proche', giftDesc:'Un futur abonnement cadeau pour transmettre les histoires et la culture du pays.', giftAction:'Découvrir le cadeau', giftNote:'Aperçu uniquement : aucun achat, code de cadeau ou message envoyé.', giftBenefits:['Choisir un abonnement cadeau','Renseigner le destinataire lors du futur achat','Recevoir un lien et un code à utiliser après paiement'], village:'Retrouver mon village', villageIntro:'Explorez les régions et recherchez les noms de lieux présents dans le catalogue de MBOA FLIX. Il ne s’agit pas d’un annuaire complet des villages.', search:'Rechercher un lieu ou une histoire', villageNote:'Les films ne sont pas associés à des lieux non confirmés. Les notes familiales et les cadeaux seront intégrés plus tard.',
++    saver:'Économie de données', saverDesc:'Désactive la lecture automatique. Les images allégées, les réglages de qualité et les téléchargements Wi-Fi seront intégrés plus tard.', saverOn:'Activée', saverOff:'Désactivée', saverLock:'Lecture automatique désactivée par le mode économie de données.', privacy:'Politique de confidentialité', privacyDesc:'Consulter les informations actuelles de l’application', deletion:'Suppression du compte', deletionDesc:'Le compte réel et sa suppression seront intégrés au backend. Cette version utilise un profil local de démonstration.',
++    localError:'Impossible d’enregistrer la préférence locale. Réessayez.', loading:'Chargement…', collectionTitle:'Votre collection de test',
++  },
++  en:{
++    passport:'Mboa Passport', eyebrow:'MBOA BRACELET', intro:'Collect all ten regions of Cameroon and explore their stories, flavours and heritage.',
++    real:'Real passport: no verified regions. Bracelets and stamps will be validated by the server after integration.', demo:'DEMO MODE', demoNote:'Test collection saved on this device, with no real unlocks or commercial benefits.', enter:'Try the passport', exit:'Leave demo mode', choose:'Simulate a bracelet', reset:'Reset test collection', resetAsk:'Clear only the demonstration regions?', cancel:'Cancel', confirm:'Reset', collected:'collected (demo)', target:'10 regions to reach Mboa Explorer.', unlocked:'Mboa Explorer — demo badge', locked:'Not verified', preview:'Collected in demo', region:'Explore the region', collect:'Simulate this bracelet scan', already:'Already collected in the demo', realScan:'Real NFC scans require a native build and server validation.', shop:'Discover the bracelet and Smart Diary', close:'Close', stories:'Stories and sites', dishes:'Regional flavours', noStories:'No linked story in the local catalogue.', noDishes:'No linked dish in the local catalogue.', noResults:'No results in this local catalogue.', browse:'Explore culture',
++    premium:'Mboa Premium', premiumTitle:'More freedom to explore', premiumDesc:'Ad-free films, authorised offline content and the full Nkap planner.', premiumAction:'Explore the benefits', premiumNote:'Offer preview only. No price, payment or active subscription is available.', benefits:['Ad-free films (subject to licences and integration)','Offline downloads of authorised content','Full access to the Nkap planner'],
++    gift:'Diaspora Gift', giftTitle:'Give Cameroon to a loved one', giftDesc:'A future gift subscription to share the country’s stories and culture.', giftAction:'Explore the gift', giftNote:'Preview only: no purchase, gift code or message is sent.', giftBenefits:['Choose a gift subscription','Enter the recipient when purchasing in the future','Receive a link and redemption code after payment'], village:'Find my village', villageIntro:'Explore regions and search place names in the MBOA FLIX catalogue. This is not a complete village directory.', search:'Search for a place or story', villageNote:'Films are not linked to unconfirmed locations. Family notes and gifts will be integrated later.',
++    saver:'Data-saver mode', saverDesc:'Turns off autoplay. Lighter images, quality settings and Wi-Fi downloads will be integrated later.', saverOn:'On', saverOff:'Off', saverLock:'Autoplay is disabled by data-saver mode.', privacy:'Privacy policy', privacyDesc:'Read the current app information', deletion:'Account deletion', deletionDesc:'Real accounts and deletion will be integrated with the backend. This version uses a local demo profile.',
++    localError:'Unable to save the local preference. Please try again.', loading:'Loading…', collectionTitle:'Your test collection',
++  },
++} as const;
+diff --git a/artifacts/mobile/features/passport/model.ts b/artifacts/mobile/features/passport/model.ts
+new file mode 100644
+index 0000000..75c5530
+--- /dev/null
++++ b/artifacts/mobile/features/passport/model.ts
+@@ -0,0 +1,33 @@
++export type Lang = 'fr' | 'en';
++export const REGIONS = [
++  {id:'west',fr:'Ouest',en:'West',shortFr:'Ouest',shortEn:'West',stories:['c3','c4','c5','c9','c11','c12','c14','c15','c16'],dishes:['f4','f8','f9','f14','f25']},
++  {id:'littoral',fr:'Littoral',en:'Littoral',shortFr:'Littoral',shortEn:'Littoral',stories:['c1','c7','c8'],dishes:['f1','f5','f11']},
++  {id:'centre',fr:'Centre',en:'Centre',shortFr:'Centre',shortEn:'Centre',stories:['c2','c6','c7'],dishes:['f7','f11','f12','f13','f21']},
++  {id:'north',fr:'Nord',en:'North',shortFr:'Nord',shortEn:'North',stories:['c18','c22'],dishes:['f22','f23','f24']},
++  {id:'southwest',fr:'Sud-Ouest',en:'Southwest',shortFr:'S.-Ouest',shortEn:'SW',stories:['c10','c20'],dishes:['f2','f10','f20']},
++  {id:'northwest',fr:'Nord-Ouest',en:'Northwest',shortFr:'N.-Ouest',shortEn:'NW',stories:['c5','c13','c14','c16','c19'],dishes:['f4','f9','f15','f19','f25']},
++  {id:'east',fr:'Est',en:'East',shortFr:'Est',shortEn:'East',stories:['c6'],dishes:['f7','f13']},
++  {id:'adamawa',fr:'Adamaoua',en:'Adamawa',shortFr:'Adamaoua',shortEn:'Adamawa',stories:[],dishes:['f22','f24']},
++  {id:'south',fr:'Sud',en:'South',shortFr:'Sud',shortEn:'South',stories:['c2','c6','c21'],dishes:['f7','f11','f12','f13','f21']},
++  {id:'far-north',fr:'Extrême-Nord',en:'Far North',shortFr:'Extr.-Nord',shortEn:'Far North',stories:['c17'],dishes:['f22','f23']},
++] as const;
++export type Region = typeof REGIONS[number];
++export type RegionId = Region['id'];
++export const DEMO_KEY = '@mboa_flix_passport_demo_v1';
++export function isRegionId(value:unknown): value is RegionId {
++  return typeof value==='string' && REGIONS.some(r=>r.id===value);
++}
++export function normalizeCollection(value:unknown): RegionId[] {
++  if (!Array.isArray(value)) return [];
++  const ids = new Set(value.filter(isRegionId));
++  return REGIONS.filter(r=>ids.has(r.id)).map(r=>r.id);
++}
++export function parseCollection(raw:string|null): RegionId[] {
++  try { return normalizeCollection(raw===null?[]:JSON.parse(raw)); } catch { return []; }
++}
++export function collectRegion(ids:readonly RegionId[], id:RegionId):RegionId[] {
++  return normalizeCollection([...ids,id]);
++}
++export function explorerUnlocked(ids:readonly RegionId[]):boolean {
++  return normalizeCollection(ids).length===REGIONS.length;
++}

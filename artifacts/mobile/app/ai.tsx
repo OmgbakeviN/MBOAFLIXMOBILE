@@ -303,11 +303,7 @@ export default function NkapScreen() {
           <BlurView
             intensity={75}
             tint="dark"
-            experimentalBlurMethod={
-              Platform.OS === 'android'
-                ? 'dimezisBlurView'
-                : undefined
-            }
+            blurMethod="none"
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.composerTint} />

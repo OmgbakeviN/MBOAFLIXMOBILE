@@ -19,6 +19,9 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Feather from '@/components/FeatherCompat';
+import { FOOD_ITEMS } from '@/data/culture';
+import { Image } from 'expo-image';
+import { useCultureCopy } from '@/features/culture/CultureCards';
 import { MovieCard } from '@/components/MovieCard';
 import { THEME } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -28,6 +31,7 @@ import { MOVIES } from '@/data/movies';
 export default function WatchlistScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { c } = useCultureCopy();
   const { isAuthenticated, isReady: authReady } = useAuth();
   const {
     movieIds,
@@ -43,6 +47,9 @@ export default function WatchlistScreen() {
         .filter((movie): movie is NonNullable<typeof movie> => Boolean(movie)),
     [movieIds]
   );
+
+  const dishes = FOOD_ITEMS.filter(food => movieIds.includes(`food:${food.id}`));
+  const total = movies.length + dishes.length;
 
   if (!authReady || !isReady) {
     return (
@@ -106,7 +113,7 @@ export default function WatchlistScreen() {
           </Text>
         </View>
 
-        {movies.length > 0 ? (
+        {total > 0 ? (
           <Pressable
             onPress={handleClear}
             style={({ pressed }) => [
@@ -129,11 +136,11 @@ export default function WatchlistScreen() {
       >
         <Text style={styles.countText}>
           {t('watchlist.count', {
-            count: movies.length,
+            count: total,
           })}
         </Text>
 
-        {movies.length === 0 ? (
+        {total === 0 ? (
           <View style={styles.emptyCard}>
             <View style={styles.emptyIcon}>
               <Feather
@@ -208,6 +215,16 @@ export default function WatchlistScreen() {
             ))}
           </View>
         )}
+        <Text style={{color: '#F4F1EA', fontSize: 20, fontWeight: '800', marginTop: 24, marginBottom: 12}}>{c.savedDishes}</Text>
+        {dishes.length === 0 ? <Text style={{color:'#9A958A', marginBottom:16}}>{c.noDishes}</Text> : dishes.map(food => (
+          <View key={food.id} style={{flexDirection:'row',alignItems:'center',gap:12,borderRadius:16,backgroundColor:'#151515',padding:12,marginBottom:10}}>
+            <Pressable accessibilityRole="button" style={{flex:1,flexDirection:'row',alignItems:'center',gap:12}} onPress={()=>router.push(`/discover/food/${food.id}` as never)}>
+              <Image source={food.image} style={{width:60,height:60,borderRadius:12}} contentFit="cover"/>
+              <Text style={{color:'#F4F1EA',fontWeight:'700',flex:1}}>{food.name}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={c.remove} onPress={()=>{void removeMovie(`food:${food.id}`);}} hitSlop={8}><Feather name="x" size={20} color="#D8B45A"/></Pressable>
+          </View>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );

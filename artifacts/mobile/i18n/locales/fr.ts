@@ -102,6 +102,8 @@ export const fr = {
     subtitle:
       "Découvrez la musique, la danse, les traditions, l'art et les histoires qui relient les générations au Cameroun.",
     cuisineEyebrow: 'CUISINE CAMEROUNAISE',
+    cuisineExisting: 'EXISTANT',
+    cuisineAction: 'Voir les plats',
     tasteCameroon: 'Goûtez le Cameroun',
     cuisineDescription:
       'Ndolé, Eru, Koki, Kondré et bien d’autres spécialités régionales.',

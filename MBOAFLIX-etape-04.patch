@@ -1,0 +1,277 @@
+diff --git a/artifacts/mobile/app/(tabs)/campus.tsx b/artifacts/mobile/app/(tabs)/campus.tsx
+index ceabbaa..d4671e5 100644
+--- a/artifacts/mobile/app/(tabs)/campus.tsx
++++ b/artifacts/mobile/app/(tabs)/campus.tsx
+@@ -1,25 +1 @@
+-import React from 'react';
+-import { Image, StyleSheet, View } from 'react-native';
+-import { useRouter } from 'expo-router';
+-import { useTranslation } from 'react-i18next';
+-import { V2FeatureCard } from '@/components/V2FeatureCard';
+-import { V2PreviewList, V2PreviewScreen } from '@/components/V2PreviewScreen';
+-
+-export default function CampusScreen() {
+-  const { t } = useTranslation();
+-  const router = useRouter();
+-  return <V2PreviewScreen title="Mboa Campus" subtitle="Nazli Tech School × MBOA FLIX">
+-    <View style={styles.logoPanel}>
+-      <Image source={require('@/assets/images/nazli-campus-logo.png')} style={styles.logo}
+-        resizeMode="contain" accessibilityLabel="Nazli Tech School" />
+-    </View>
+-    <V2FeatureCard purple icon="graduation-cap" eyebrow="COGNOSCENTIA ELIGIBILITY CARD"
+-      title={t('v2.campusIntroTitle')} description={t('v2.campusIntroDescription')}
+-      action={t('v2.browseFilms')} onPress={() => router.push('/explore')} />
+-    <V2PreviewList title={t('v2.eligibilitySteps')} items={[t('v2.campusStep1'), t('v2.campusStep2'), t('v2.campusStep3'), t('v2.campusStep4')]} />
+-  </V2PreviewScreen>;
+-}
+-const styles = StyleSheet.create({
+-  logoPanel: { backgroundColor: '#150714', borderColor: '#58206A', borderWidth: 1, borderRadius: 18, padding: 12, alignItems: 'center' },
+-  logo: { width: 190, height: 108 },
+-});
++export { default } from '@/features/campus/CampusScreen';
+diff --git a/artifacts/mobile/features/campus/CampusScreen.tsx b/artifacts/mobile/features/campus/CampusScreen.tsx
+new file mode 100644
+index 0000000..e4046a2
+--- /dev/null
++++ b/artifacts/mobile/features/campus/CampusScreen.tsx
+@@ -0,0 +1,175 @@
++import React, { useEffect, useState } from 'react';
++import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++import { LinearGradient } from 'expo-linear-gradient';
++import * as WebBrowser from 'expo-web-browser';
++import AsyncStorage from '@react-native-async-storage/async-storage';
++import { useRouter } from 'expo-router';
++import Feather, { FeatherCompatName } from '@/components/FeatherCompat';
++import { V2PreviewScreen } from '@/components/V2PreviewScreen';
++import { useAuth } from '@/context/AuthContext';
++import { useLanguage } from '@/context/LanguageContext';
++import { COPY } from './copy';
++import { isValidContact, Lang, makeQuiz, parseResult, PASS_MARK, Question, QuizResult, retryRemaining, scoreQuiz } from './quiz';
++
++const GOLD = '#D8B45A', PURPLE = '#E9A8F2', GREEN = '#4CC38A', TEXT = '#F4F1EA', MUTED = '#CFC8B8';
++type Copy = (typeof COPY)[Lang];
++const STORE = '@mboa_flix_campus_practice_v1:';
++const PLAY_LINK = 'https://play.google.com/store/apps/details?id=com.kevinomgba.mobile';
++const SCHOOL_LINK = 'https://www.nazlitechschool.org';
++
++function Button({ label, onPress, icon, disabled = false, secondary = false }: {label:string; onPress:()=>void; icon?:FeatherCompatName; disabled?:boolean; secondary?:boolean}) {
++  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
++    style={({pressed})=>[s.button, secondary && s.secondary, disabled && s.disabled, pressed && {opacity:0.78}]}>
++    {icon && <Feather name={icon} size={17} color={secondary ? GOLD : '#FFFFFF'}/>}
++    <Text style={[s.buttonLabel, secondary && {color:GOLD}]}>{label}</Text>
++  </Pressable>;
++}
++function Sheet({ title, close, closeLabel, children, bottom = false }: {title:string; close:()=>void; closeLabel:string; children:React.ReactNode;bottom?:boolean}) {
++  return <Modal visible animationType="slide" onRequestClose={close} transparent={bottom}>
++    <SafeAreaView style={[s.modalSafe,bottom&&s.modalOverlay]} edges={['top','bottom']}>
++      <KeyboardAvoidingView style={[{flex:1},bottom&&{justifyContent:'flex-end'}]} behavior={Platform.OS==='ios'?'padding':undefined}>
++        <View style={bottom?s.bottomSheet:{flex:1}}>
++        <View style={s.modalHeader}>
++          <Text accessibilityRole="header" style={s.modalTitle}>{title}</Text>
++          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={close} style={s.close}><Feather name="x" color={TEXT} size={22}/></Pressable>
++        </View>
++        <ScrollView contentContainerStyle={s.modalContent} keyboardShouldPersistTaps="handled">{children}</ScrollView>
++        </View>
++      </KeyboardAvoidingView>
++    </SafeAreaView>
++  </Modal>;
++}
++function QuizSheet({ c, lang, close, onResult }: {c:Copy;lang:Lang;close:()=>void;onResult:(result:QuizResult)=>void}) {
++  const [questions] = useState<Question[]>(makeQuiz);
++  const [answers,setAnswers] = useState<Record<string,string>>({});
++  const [index,setIndex] = useState(0);
++  const [result,setResult] = useState<QuizResult|null>(null);
++  const [review,setReview] = useState(false);
++  const question = questions[index];
++  function finish() {
++    if(result || questions.some(q=>answers[q.id]===undefined)) return;
++    const value={score:scoreQuiz(questions,answers),at:Date.now()};
++    setResult(value);onResult(value);
++  }
++  return <Sheet title={c.quizTitle} close={close} closeLabel={c.close}>
++    {result ? <>
++      <View style={s.card}>
++        <Feather name={result.score>=PASS_MARK?'award':'book-open'} color={result.score>=PASS_MARK?GREEN:GOLD} size={36}/>
++        <Text style={s.eyebrow}>{c.result}</Text><Text style={s.score}>{result.score}/5</Text>
++        <Text style={s.title}>{result.score>=PASS_MARK?c.passed:c.failed}</Text>
++        <Text style={s.body}>{result.score<PASS_MARK?`${c.retry} 24 ${c.hours}.`:c.local}</Text>
++        <Button label={c.review} secondary icon="book-open" onPress={()=>setReview(v=>!v)}/>
++      </View>
++      {review && questions.map((q,i)=><View key={q.id} style={s.card}>
++        <Text style={s.title}>{i+1}. {q.prompt[lang]}</Text>
++        <Text style={[s.body,{color:answers[q.id]===q.correct?GREEN:GOLD}]}>{c.chosen}: {q.choices.find(a=>a.id===answers[q.id])?.label[lang]}</Text>
++        <Text style={s.body}>{c.correct}: {q.choices.find(a=>a.id===q.correct)?.label[lang]}</Text>
++        <Text style={s.muted}>{q.explanation[lang]}</Text>
++      </View>)}
++      <Button label={c.close} onPress={close}/>
++    </> : <>
++      <Text style={s.body}>{c.quizIntro}</Text>
++      <Text style={s.eyebrow}>{c.question} {index+1}/5</Text>
++      <View style={s.track}><View style={[s.fill,{width:`${(index+1)*20}%`}]}/></View>
++      <Text style={s.question}>{question.prompt[lang]}</Text>
++      {question.choices.map(choice=>{const selected=answers[question.id]===choice.id;return <Pressable key={choice.id} accessibilityRole="radio" accessibilityState={{selected}} onPress={()=>setAnswers(a=>({...a,[question.id]:choice.id}))} style={[s.option,selected&&s.selected]}>
++        <View style={[s.circle,selected&&s.selectedCircle]}>{selected&&<Feather name="check" size={15} color="#111"/>}</View><Text style={s.optionLabel}>{choice.label[lang]}</Text>
++      </Pressable>;})}
++      <View style={s.buttonRow}>
++        <View style={{flex:1}}><Button label={c.previous} secondary disabled={index===0} onPress={()=>setIndex(i=>Math.max(0,i-1))}/></View>
++        <View style={{flex:1}}><Button label={index===4?c.finish:c.next} disabled={answers[question.id]===undefined} onPress={()=>index===4?finish():setIndex(i=>Math.min(4,i+1))}/></View>
++      </View>
++    </>}
++  </Sheet>;
++}
++function ApplicationSheet({ c, close }: {c:Copy;close:()=>void}) {
++  const [name,setName]=useState(''); const [contact,setContact]=useState(''); const [consent,setConsent]=useState(false);
++  const [error,setError]=useState(false); const [validated,setValidated]=useState(false);
++  function submit() {
++    if(name.trim().length<2 || !isValidContact(contact) || !consent){setError(true);return;}
++    // Intentionally local and ephemeral: no API, storage, email or real application.
++    setName('');setContact('');setConsent(false);setError(false);setValidated(true);
++  }
++  return <Sheet title={c.application} close={close} closeLabel={c.close} bottom>
++    <View style={s.notice}><Feather name="info" color={GOLD} size={20}/><Text style={s.flexText}>{c.appNote}</Text></View>
++    {validated ? <View style={s.card}><Feather name="check-circle" size={35} color={GREEN}/><Text style={s.title}>{c.submitted}</Text><Button label={c.close} onPress={close}/></View> : <>
++      <Text style={s.label}>{c.name}</Text><TextInput accessibilityLabel={c.name} value={name} onChangeText={setName} maxLength={100} style={s.input} placeholder={c.name} placeholderTextColor="#9A958A" autoComplete="off"/>
++      <Text style={s.label}>{c.contact}</Text><TextInput accessibilityLabel={c.contact} value={contact} onChangeText={setContact} maxLength={180} style={s.input} placeholder={c.contact} placeholderTextColor="#9A958A" autoCapitalize="none" autoCorrect={false} autoComplete="off"/>
++      <Pressable accessibilityRole="checkbox" accessibilityState={{checked:consent}} onPress={()=>setConsent(v=>!v)} style={s.option}><View style={[s.circle,consent&&s.selectedCircle]}>{consent&&<Feather name="check" size={15} color="#111"/>}</View><Text style={s.optionLabel}>{c.consent}</Text></Pressable>
++      {error&&<Text accessibilityLiveRegion="polite" style={{color:'#FFB2B2',lineHeight:20}}>{c.invalid}</Text>}
++      <Button label={c.submit} onPress={submit}/><Button label={c.cancel} secondary onPress={close}/>
++    </>}
++    <Text style={s.muted}>{c.appFooter}</Text>
++  </Sheet>;
++}
++export default function CampusScreen() {
++  const {user,isReady}=useAuth(); const {currentLanguage:lang}=useLanguage();
++  const scope=user?.email?.trim().toLowerCase() || 'guest';
++  if(!isReady) return <V2PreviewScreen title={COPY[lang].title} subtitle={COPY[lang].subtitle}><ActivityIndicator color={GOLD}/></V2PreviewScreen>;
++  return <CampusContent key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
++}
++function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;lang:Lang}) {
++  const c=COPY[lang];const router=useRouter();const key=STORE+scope;
++  const [loaded,setLoaded]=useState(false);const [result,setResult]=useState<QuizResult|null>(null);
++  const [demo,setDemo]=useState(false);const [demoSteps,setDemoSteps]=useState([false,false,false,false]);
++  const [sheet,setSheet]=useState<'quiz'|'apply'|null>(null);const [now,setNow]=useState(Date.now());
++  useEffect(()=>{let active=true;AsyncStorage.getItem(key).then(raw=>{if(active)setResult(parseResult(raw));}).catch(()=>{}).finally(()=>{if(active)setLoaded(true);});return()=>{active=false;};},[key]);
++  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer);},[]);
++  const passed=!!result&&result.score>=PASS_MARK;
++  const remaining=retryRemaining(result,now);
++  const actual=[false,passed,false,false];
++  const steps=demo?demoSteps:actual;
++  const count=steps.filter(Boolean).length;
++  const canPreview=demo&&count===4;
++  const toggleDemo=()=>{setDemo(v=>!v);setDemoSteps([false,false,false,false]);setSheet(null);};
++  function onResult(value:QuizResult){setResult(value);setNow(Date.now());void AsyncStorage.setItem(key,JSON.stringify(value)).catch(()=>Alert.alert(c.storageError));}
++  async function share(){try{await Share.share({message:`${c.shareMessage}\n${PLAY_LINK}`});}catch{Alert.alert(c.shareError);}}
++  async function website(){try{await WebBrowser.openBrowserAsync(SCHOOL_LINK);}catch{Alert.alert(c.websiteError);}}
++  const actions=[
++    {title:c.films,note:c.filmsNote,icon:'film' as const,action:c.openFilms,onPress:()=>router.push('/explore')},
++    {title:c.quiz,note:`${c.quizNote}\n${result?`${c.resultSaved}: ${result.score}/5`:c.noResult}${remaining>0?` · ${c.retry} ${Math.ceil(remaining/3600000)} ${c.hours}`:''}`,icon:'book-open' as const,action:passed?c.study:c.takeQuiz,onPress:()=>passed?router.push('/(tabs)/culture'):setSheet('quiz'),disabled:!loaded||remaining>0},
++    {title:c.invite,note:c.inviteNote,icon:'share-2' as const,action:c.share,onPress:()=>{void share();}},
++    {title:c.profile,note:hasProfile?`${c.profileNote}\n${c.localProfile}`:c.profileNote,icon:'user' as const,action:c.openProfile,onPress:()=>router.push(hasProfile?'/(tabs)/profile':'/register')},
++  ];
++  const courseRoutes=['/explore','/film-trails','/food'] as const;
++  return <V2PreviewScreen title={c.title} subtitle={c.subtitle}>
++    <View style={s.logoPanel}><Image source={require('@/assets/images/nazli-campus-logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nazli Tech School"/></View>
++    <View style={s.hero}>
++      <LinearGradient colors={['#35133F','#120815']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
++      <Text style={s.eyebrow}>{c.eyebrow}</Text><Text style={s.headline}>{c.headline}</Text><Text style={s.body}>{c.intro}</Text>
++      <View style={s.progressRow}><Text style={s.score}>{count}/4</Text><Text style={s.body}>{c.steps}</Text></View>
++      <View style={s.levels}>{[1,2,3,4].map(n=><View key={n} style={[s.level,n<=count&&s.activeLevel]}><Text style={[s.levelText,n<=count&&{color:'#111'}]}>{c.level} {n}</Text></View>)}</View>
++      <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:4,now:count}} style={s.track}><View style={[s.fill,{width:`${count*25}%`}]}/></View>
++      <Text style={s.label}>{c.status}: {canPreview?c.ready:c.building}</Text><Text style={s.muted}>{c.discount}</Text>
++      <Button label={canPreview?c.apply:c.complete} disabled={!canPreview} icon="graduation-cap" onPress={()=>setSheet('apply')}/>
++      <Text style={s.muted}>{demo?c.demoHint:c.local}</Text><Text style={s.muted}>{c.official}</Text>
++    </View>
++    <View style={[s.card,{borderColor:'#58206A'}]}><Text style={s.eyebrow}>{demo?c.demoActive:c.demoTitle}</Text><Text style={s.body}>{c.demoNote}</Text><Button secondary label={demo?c.leaveDemo:c.startDemo} onPress={toggleDemo}/></View>
++    <Text style={s.section}>{c.stepsTitle}</Text>
++    {!loaded&&<ActivityIndicator color={GOLD}/>}
++    {actions.map((a,i)=><View key={i} style={s.card}>
++      <View style={s.taskHeader}>
++        <Pressable accessibilityRole="checkbox" accessibilityLabel={`${c.demoToggle}: ${a.title}`} accessibilityState={{checked:steps[i],disabled:!demo}} disabled={!demo} onPress={()=>setDemoSteps(old=>old.map((v,j)=>i===j?!v:v))} hitSlop={10} style={[s.circle,steps[i]&&s.doneCircle]}>{steps[i]&&<Feather name="check" size={15} color="#111"/>}</Pressable>
++        <View style={{flex:1,gap:4}}><Text style={s.title}>{a.title}</Text><Text style={[s.small,{color:steps[i]?GREEN:PURPLE}]}>{steps[i]?(demo?c.done:c.practice):c.pending}</Text></View><Feather name={a.icon} color={PURPLE} size={22}/>
++      </View><Text style={s.body}>{a.note}</Text><Button secondary label={a.action} disabled={a.disabled} onPress={a.onPress}/>
++    </View>)}
++    <View style={[s.card,{borderColor:'#58206A'}]}><Text style={s.eyebrow}>{c.bonus}</Text><Text style={s.body}>{c.bonusText}</Text></View>
++    <View style={s.card}><Text style={s.section}>{c.how}</Text>{c.howSteps.map((step,i)=><View key={step} style={s.taskHeader}><View style={s.number}><Text style={{color:GOLD,fontWeight:'800'}}>{i+1}</Text></View><Text style={s.flexText}>{step}</Text></View>)}</View>
++    <Text style={s.section}>{c.courses}</Text>
++    {c.courseNames.map((title,i)=><View key={i} style={s.card}><Text style={s.eyebrow}>{['FILM','TRIP','CUISINE'][i]}</Text><Text style={s.title}>{title}</Text><Text style={s.body}>{c.courseNotes[i]}</Text><Button secondary label={c.courseLinks[i]} icon="arrow-right" onPress={()=>router.push(courseRoutes[i] as never)}/></View>)}
++    <Text style={s.muted}>{c.websiteNote}</Text><Button label={c.website} icon="arrow-up-right" onPress={()=>{void website();}}/>
++    <Text style={s.section}>{c.alumni}</Text><View style={s.card}><Feather name="award" size={25} color={GOLD}/><Text style={s.title}>MBOA FLIX</Text><Text style={s.body}>{c.alumniText}</Text></View>
++    <Text style={s.section}>{c.students}</Text><View style={s.card}><Feather name="video" size={25} color={GOLD}/><Text style={s.body}>{c.studentsText}</Text></View>
++    {sheet==='quiz'&&<QuizSheet c={c} lang={lang} close={()=>setSheet(null)} onResult={onResult}/>}
++    {sheet==='apply'&&canPreview&&<ApplicationSheet c={c} close={()=>setSheet(null)}/>}
++  </V2PreviewScreen>;
++}
++const s=StyleSheet.create({
++  logoPanel:{backgroundColor:'#150714',borderColor:'#58206A',borderWidth:1,borderRadius:18,padding:12,alignItems:'center'},logo:{width:190,height:108},
++  hero:{borderWidth:1,borderColor:'#58206A',borderRadius:24,overflow:'hidden',padding:18,gap:12},card:{backgroundColor:'#151515',borderWidth:1,borderColor:'#262626',borderRadius:20,padding:16,gap:10},
++  eyebrow:{color:PURPLE,fontSize:11,fontWeight:'800',letterSpacing:1.1},headline:{fontSize:26,fontWeight:'800',color:TEXT,lineHeight:31},section:{fontSize:20,fontWeight:'800',color:TEXT},title:{fontSize:17,fontWeight:'700',color:TEXT},body:{fontSize:14,color:MUTED,lineHeight:21},muted:{fontSize:12,color:'#B6AFA4',lineHeight:18},small:{fontSize:12,fontWeight:'600'},label:{fontSize:14,color:TEXT,fontWeight:'700'},score:{fontSize:32,fontWeight:'800',color:GOLD},progressRow:{flexDirection:'row',alignItems:'baseline',gap:8},
++  levels:{flexDirection:'row',gap:5},level:{flex:1,alignItems:'center',justifyContent:'center',borderRadius:12,paddingVertical:8,paddingHorizontal:2,backgroundColor:'#302435'},activeLevel:{backgroundColor:GOLD},levelText:{fontSize:11,fontWeight:'700',color:TEXT,textAlign:'center'},track:{height:8,borderRadius:5,backgroundColor:'#393039',overflow:'hidden'},fill:{height:8,backgroundColor:GOLD,borderRadius:5},
++  button:{minHeight:46,borderRadius:14,backgroundColor:'#7A1A88',paddingHorizontal:12,paddingVertical:12,justifyContent:'center',alignItems:'center',flexDirection:'row',gap:8},secondary:{backgroundColor:'#242024',borderWidth:1,borderColor:'#4A3D1C'},disabled:{opacity:0.42},buttonLabel:{color:'#FFF',fontSize:14,fontWeight:'700',textAlign:'center',flexShrink:1},buttonRow:{flexDirection:'row',gap:10},taskHeader:{flexDirection:'row',alignItems:'center',gap:10},circle:{width:26,height:26,borderRadius:13,borderWidth:2,borderColor:'#666',alignItems:'center',justifyContent:'center'},doneCircle:{backgroundColor:GREEN,borderColor:GREEN},selectedCircle:{backgroundColor:GOLD,borderColor:GOLD},number:{width:28,height:28,borderRadius:14,backgroundColor:'#2A2210',alignItems:'center',justifyContent:'center'},flexText:{flex:1,color:MUTED,fontSize:14,lineHeight:21},
++  modalSafe:{flex:1,backgroundColor:'#0A0A0A'},modalOverlay:{backgroundColor:'rgba(0,0,0,0.72)'},bottomSheet:{maxHeight:'93%',backgroundColor:'#121212',borderTopLeftRadius:26,borderTopRightRadius:26,borderTopWidth:1,borderColor:'#393039',overflow:'hidden'},modalHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderColor:'#262626'},modalTitle:{flex:1,fontSize:22,fontWeight:'800',color:TEXT},close:{width:44,height:44,borderRadius:22,backgroundColor:'#222',alignItems:'center',justifyContent:'center'},modalContent:{padding:18,gap:14,paddingBottom:40},question:{fontSize:23,lineHeight:29,fontWeight:'800',color:TEXT},option:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:'#151515',borderWidth:1,borderColor:'#383338',borderRadius:16,padding:14,minHeight:54},selected:{borderColor:GOLD,backgroundColor:'#2A2210'},optionLabel:{flex:1,color:TEXT,fontSize:15,lineHeight:22},input:{backgroundColor:'#151515',borderWidth:1,borderColor:'#383338',borderRadius:14,padding:14,fontSize:16,color:TEXT,minHeight:50},notice:{flexDirection:'row',alignItems:'center',gap:10,padding:14,borderRadius:14,backgroundColor:'#2A2210',borderWidth:1,borderColor:'#4A3D1C'},
++});
+diff --git a/artifacts/mobile/features/campus/copy.ts b/artifacts/mobile/features/campus/copy.ts
+new file mode 100644
+index 0000000..38ca993
+--- /dev/null
++++ b/artifacts/mobile/features/campus/copy.ts
+@@ -0,0 +1,8 @@
++export const COPY = {
++fr: {
++  title:'Mboa Campus', subtitle:'Nazli Tech School × MBOA FLIX', eyebrow:'COGNOSCENTIA ELIGIBILITY CARD', headline:'Gagnez votre place sur la liste des candidats', intro:'Explorez le Cameroun et découvrez le parcours vers le programme AI Tech Cognoscentia à tarif réduit.', local:'Progression locale d’entraînement. Aucune éligibilité officielle n’est validée sur cet appareil.', level:'Niveau', steps:'étapes', status:'Statut', building:'En préparation', ready:'Parcours de démonstration complet', discount:'Le niveau de réduction et le prix final seront déterminés par Nazli Tech School.', complete:'Complétez les quatre étapes', apply:'Tester le formulaire de candidature', official:'La candidature réelle sera disponible après connexion au serveur.', stepsTitle:'Les quatre étapes', films:'Regarder 3 films camerounais', filmsNote:'Trois films distincts, au moins 50 % de chacun. Vérification à connecter.', quiz:'Réussir le quiz Culture', quizNote:'5 questions · seuil provisoire : 4/5', invite:'Inviter 2 amis', inviteNote:'Les installations et profils devront être vérifiés. Un partage ne valide pas cette étape.', profile:'Créer votre profil MBOA', profileNote:'Nom, contact, pays et langue à vérifier.', localProfile:'Profil local présent, non vérifié.', openFilms:'Explorer les films', takeQuiz:'Faire le quiz', share:'Partager l’application', openProfile:'Ouvrir mon profil', pending:'À vérifier', done:'Démo', practice:'Quiz local réussi', demoTitle:'Tester le parcours complet', demoNote:'Activez ce mode pour tester les quatre étapes et le formulaire. Les coches sont fictives et séparées du quiz local.', demoActive:'Mode démonstration actif', leaveDemo:'Quitter la démonstration', startDemo:'Activer la démonstration', demoToggle:'Basculer cette étape fictive', bonus:'BONUS BOOST', bonusText:'Un bracelet Mboa scanné sur un site partenaire pourra ajouter un bonus. Aucun bonus n’est attribué localement.', how:'Comment ça marche ?', howSteps:['Explorez le Cameroun dans l’application.','Complétez les quatre étapes.','Postulez pour la prochaine cohorte du Cameroun.','Nazli Tech School examine votre candidature et confirme le tarif.'], courses:'Apprenez à créer ce que vous aimez', courseNames:['Créer une application de streaming','Créer une application de randonnée','Cuisine et technologie'], courseNotes:['Java Swing + Gemini · durée à confirmer','Mont Cameroun · sites culturels','Ikaze Fusion Kitchen · gastronomie'], courseLinks:['Découvrir les films','Découvrir les sites','Découvrir les plats'], website:'Voir le site de Nazli Tech School', websiteError:'Impossible d’ouvrir le site.', alumni:'Nos anciens étudiants', alumniText:'MBOA FLIX a été créé dans le cadre du programme AI Tech Cognoscentia. Les profils détaillés seront publiés avec l’accord des personnes.', students:'Créations étudiantes', studentsText:'Découvrez ici les mini-applications et les courts métrages une fois les créations validées.', shareMessage:'Découvre MBOA FLIX : films, culture et voyage au Cameroun.', shareError:'Le partage n’a pas abouti.', close:'Fermer', cancel:'Annuler', next:'Suivant', finish:'Voir mon résultat', previous:'Précédent', quizTitle:'Quiz Culture', quizIntro:'Testez vos connaissances à partir des histoires culturelles de MBOA FLIX.', question:'Question', result:'Votre résultat', passed:'Quiz d’entraînement réussi !', failed:'Continuez à découvrir le Cameroun.', retry:'Nouvel essai dans environ', hours:'h', review:'Correction', correct:'Bonne réponse', chosen:'Votre réponse', start:'Commencer', loading:'Chargement…', storageError:'Impossible de sauvegarder le résultat. Le résultat reste local à cette session.', application:'Candidature — aperçu', appNote:'Formulaire de test uniquement. Utilisez des données fictives ; rien ne sera transmis ni enregistré.', name:'Nom complet (test)', contact:'Email ou WhatsApp (test)', consent:'Je comprends que dans la version réelle, mon nom et mon contact seront transmis à Nazli Tech School pour examiner ma candidature.', submit:'Tester la validation', invalid:'Renseignez un nom, un email ou numéro valide et cochez le consentement.', submitted:'Validation du formulaire réussie. Aucune candidature envoyée.', appFooter:'L’admission et le prix final restent décidés par Nazli Tech School. Les inscriptions au programme Cameroun se feront via MBOA FLIX.', resultSaved:'Dernier score local', noResult:'Aucun essai local', study:'Réviser la culture', demoHint:'Les boutons de coche servent uniquement à la simulation.', websiteNote:'Les détails des formations doivent être confirmés par l’école.',
++},
++en: {
++  title:'Mboa Campus', subtitle:'Nazli Tech School × MBOA FLIX', eyebrow:'COGNOSCENTIA ELIGIBILITY CARD', headline:'Earn your place on the candidate list', intro:'Explore Cameroon and discover the pathway to the discounted AI Tech Cognoscentia programme.', local:'Local practice progress only. No official eligibility is verified on this device.', level:'Level', steps:'steps', status:'Status', building:'Building eligibility', ready:'Demo pathway complete', discount:'Discount levels and final prices will be determined by Nazli Tech School.', complete:'Complete all four steps', apply:'Test application form', official:'Real applications will be available after server integration.', stepsTitle:'The four steps', films:'Watch 3 Cameroonian films', filmsNote:'Three distinct films, at least 50% of each. Verification needs integration.', quiz:'Pass the Culture quiz', quizNote:'5 questions · provisional pass mark: 4/5', invite:'Invite 2 friends', inviteNote:'Installs and profiles must be verified. Sharing does not complete this step.', profile:'Create your MBOA profile', profileNote:'Name, contact, country and language need verification.', localProfile:'Local profile present, not verified.', openFilms:'Browse films', takeQuiz:'Take the quiz', share:'Share the app', openProfile:'Open my profile', pending:'Unverified', done:'Demo', practice:'Local quiz passed', demoTitle:'Test the complete pathway', demoNote:'Enable this mode to test all four steps and the form. The ticks are simulated and separate from the local quiz.', demoActive:'Demo mode active', leaveDemo:'Exit demo', startDemo:'Enable demo', demoToggle:'Toggle this simulated step', bonus:'BONUS BOOST', bonusText:'A Mboa bracelet tapped at a partner site may add a bonus. No bonus is granted locally.', how:'How it works', howSteps:['Explore Cameroon in the app.','Complete all four steps.','Apply for the next Cameroon cohort.','Nazli Tech School reviews your application and confirms the price.'], courses:'Learn to build what you love', courseNames:['Build a streaming app','Build a hiking app','Food and technology'], courseNotes:['Java Swing + Gemini · duration to confirm','Mount Cameroon · cultural sites','Ikaze Fusion Kitchen · food'], courseLinks:['Browse films','Explore sites','Discover dishes'], website:'View the Nazli Tech School website', websiteError:'Could not open the website.', alumni:'Our alumni', alumniText:'MBOA FLIX was built through the AI Tech Cognoscentia programme. Detailed profiles will be published with the people’s permission.', students:'Made by students', studentsText:'Mini-apps and short films will appear here once the student projects are approved.', shareMessage:'Discover MBOA FLIX: films, culture and travel in Cameroon.', shareError:'Sharing failed.', close:'Close', cancel:'Cancel', next:'Next', finish:'See my result', previous:'Previous', quizTitle:'Culture quiz', quizIntro:'Test your knowledge using the cultural stories in MBOA FLIX.', question:'Question', result:'Your result', passed:'Practice quiz passed!', failed:'Keep discovering Cameroon.', retry:'Try again in approximately', hours:'h', review:'Review answers', correct:'Correct answer', chosen:'Your answer', start:'Start', loading:'Loading…', storageError:'Could not save the result. It remains local to this session.', application:'Application — preview', appNote:'Test form only. Use fictional details; nothing will be sent or saved.', name:'Full name (test)', contact:'Email or WhatsApp (test)', consent:'I understand that in the real version, my name and contact will be shared with Nazli Tech School for admission review.', submit:'Test validation', invalid:'Enter a name, a valid email or phone number and confirm consent.', submitted:'Form validated. No application has been sent.', appFooter:'Admission and final price are decided by Nazli Tech School. Cameroon programme registration will take place through MBOA FLIX.', resultSaved:'Last local score', noResult:'No local attempt', study:'Review culture', demoHint:'Tick buttons are for simulation only.', websiteNote:'Course details must be confirmed by the school.',
++}
++} as const;
+diff --git a/artifacts/mobile/features/campus/quiz.ts b/artifacts/mobile/features/campus/quiz.ts
+new file mode 100644
+index 0000000..af0fe72
+--- /dev/null
++++ b/artifacts/mobile/features/campus/quiz.ts
+@@ -0,0 +1,45 @@
++export type Lang = 'fr' | 'en';
++export type Bilingual = Record<Lang, string>;
++export type Question = { id: string; storyId: string; prompt: Bilingual; choices: readonly { id: string; label: Bilingual }[]; correct: string; explanation: Bilingual };
++const tr = (fr: string, en: string): Bilingual => ({ fr, en });
++function q(id: string, storyId: string, prompt: Bilingual, labels: readonly Bilingual[], explanation: Bilingual): Question {
++  return { id, storyId, prompt, choices: labels.map((label, i) => ({ id: String(i), label })), correct: '0', explanation };
++}
++// Questions based on the existing local culture catalogue (data/culture.ts).
++export const QUESTIONS: readonly Question[] = [
++  q('makossa','c1',tr('Dans quelle ville le makossa s’est-il développé ?', 'In which city did makossa develop?'),[tr('Douala','Douala'),tr('Foumban','Foumban'),tr('Kribi','Kribi'),tr('Bafoussam','Bafoussam')],tr('Le makossa est une musique urbaine développée à Douala.', 'Makossa is an urban music developed in Douala.')),
++  q('bikutsi','c2',tr('À quelles communautés le bikutsi est-il associé ?', 'Which communities is bikutsi associated with?'),[tr('Beti','Beti'),tr('Bamoun','Bamum'),tr('Sawa','Sawa'),tr('Baleng','Baleng')],tr('Le bikutsi est un rythme et une danse des communautés beti.', 'Bikutsi is a rhythm and dance of Beti communities.')),
++  q('nguon','c4',tr('Quel événement est associé aux rituels de gouvernance bamoun ?', 'Which event is associated with Bamum governance rituals?'),[tr('Nguon','Nguon'),tr('Ngondo','Ngondo'),tr('Nyang Nyang','Nyang Nyang'),tr('Course de l’Espoir','Race of Hope')],tr('Le Nguon permet à la communauté bamoun de dialoguer avec le Mfon.', 'Nguon enables the Bamum community to dialogue with the Mfon.')),
++  q('mvet','c6',tr('Quel instrument est aussi associé à une tradition orale épique fang-bulu-beti ?', 'Which instrument is also associated with a Fang-Bulu-Beti oral epic tradition?'),[tr('Mvet','Mvet'),tr('Makossa','Makossa'),tr('Bikutsi','Bikutsi'),tr('Ndop','Ndop')],tr('Le mvet désigne un cordophone et une littérature orale épique.', 'Mvet names both a chordophone and an epic oral literature.')),
++  q('assiko','c7',tr('Quelle danse est notamment associée aux communautés bassa ?', 'Which dance is especially associated with Bassa communities?'),[tr('Assiko','Assiko'),tr('Bikutsi','Bikutsi'),tr('Nguon','Nguon'),tr('Ngondo','Ngondo')],tr('L’assiko se distingue notamment par son jeu rapide de guitare.', 'Assiko is known in particular for its fast guitar patterns.')),
++  q('ngondo','c8',tr('Quel événement sawa est célébré autour du Wouri ?', 'Which Sawa event is celebrated around the Wouri?'),[tr('Ngondo','Ngondo'),tr('Nguon','Nguon'),tr('Nyang Nyang','Nyang Nyang'),tr('Course de l’Espoir','Race of Hope')],tr('Le Ngondo associe fêtes et consultation rituelle des oracles de l’eau.', 'Ngondo combines festivities and ritual consultation of water oracles.')),
++  q('nyang','c9',tr('Dans quelle ville se déroule le festival Nyang Nyang présenté dans le catalogue ?', 'In which city is the Nyang Nyang festival in the catalogue held?'),[tr('Bafoussam','Bafoussam'),tr('Douala','Douala'),tr('Buea','Buea'),tr('Foumban','Foumban')],tr('Le Nyang Nyang met en valeur la culture Baleng à Bafoussam.', 'Nyang Nyang celebrates Baleng culture in Bafoussam.')),
++  q('race','c10',tr('Quel relief accueille la Course de l’Espoir ?', 'Which mountain hosts the Race of Hope?'),[tr('Mont Cameroun','Mount Cameroon'),tr('Monts Mandara','Mandara Mountains'),tr('Monts Bamboutos','Bamboutos Mountains'),tr('Mont Oku','Mount Oku')],tr('La course se déroule sur les pentes du mont Cameroun.', 'The race takes place on the slopes of Mount Cameroon.')),
++  q('script','c11',tr('Qui a conçu l’écriture bamoun ?', 'Who devised the Bamum script?'),[tr('Ibrahim Njoya','Ibrahim Njoya'),tr('Un artiste sawa anonyme','An unnamed Sawa artist'),tr('Un guide du mont Cameroun','A Mount Cameroon guide'),tr('Un musicien de makossa','A makossa musician')],tr('Le roi Ibrahim Njoya conçut l’écriture à la fin du XIXe siècle.', 'King Ibrahim Njoya devised the script in the late nineteenth century.')),
++  q('palace','c12',tr('Où se trouve le palais royal bamoun présenté dans le catalogue ?', 'Where is the Bamum royal palace featured in the catalogue?'),[tr('Foumban','Foumban'),tr('Buea','Buea'),tr('Kribi','Kribi'),tr('Douala','Douala')],tr('Le palais royal de Foumban abrite un musée consacré à l’histoire et aux arts du royaume.', 'Foumban Royal Palace houses a museum dedicated to the kingdom’s history and arts.')),
++];
++export const PASS_MARK = 4; // provisional, to be confirmed by the school
++export const RETRY_MS = 24 * 60 * 60 * 1000;
++export type QuizResult = { score: number; at: number };
++export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
++  const output = [...items];
++  for (let i = output.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [output[i], output[j]] = [output[j], output[i]]; }
++  return output;
++}
++export function makeQuiz(random = Math.random): Question[] {
++  return shuffle(QUESTIONS, random).slice(0, 5).map(q => ({ ...q, choices: shuffle(q.choices, random) }));
++}
++export function scoreQuiz(questions: readonly Question[], answers: Record<string,string>): number {
++  return questions.reduce((n,q) => n + Number(answers[q.id] === q.correct),0);
++}
++export function parseResult(raw: string | null): QuizResult | null {
++  if (!raw) return null;
++  try { const r = JSON.parse(raw); return r && Number.isInteger(r.score) && r.score >= 0 && r.score <= 5 && Number.isFinite(r.at) && r.at > 0 && r.at <= Date.now() ? {score:r.score,at:r.at} : null; } catch { return null; }
++}
++export function retryRemaining(result: QuizResult | null, now = Date.now()): number {
++  return result && result.score < PASS_MARK ? Math.max(0, result.at + RETRY_MS - now) : 0;
++}
++export function isValidContact(value: string): boolean {
++  const v = value.trim();
++  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || (/^\+?[\d\s().-]+$/.test(v) && v.replace(/\D/g,'').length >= 8 && v.replace(/\D/g,'').length <= 15);
++}

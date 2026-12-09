@@ -17,6 +17,7 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useCultureCopy } from '@/features/culture/CultureCards';
 import { THEME } from '@/constants/theme';
 import { foodDescription, foodIngredients, foodRegion } from '@/utils/localizedContent';
 import { FOOD_ITEMS } from '@/data/culture';
@@ -25,6 +26,7 @@ import { FoodItem } from '@/types';
 export default function FoodScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { c } = useCultureCopy();
 
   const [selectedId, setSelectedId] =
     useState(FOOD_ITEMS[0]?.id ?? '');
@@ -188,7 +190,7 @@ export default function FoodScreen() {
             />
 
             <Text style={styles.recipeText}>
-              {t('food.viewDetails')}
+              {c.recipe}
             </Text>
           </Pressable>
         </View>

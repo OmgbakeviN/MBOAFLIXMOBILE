@@ -1,7 +1,7 @@
 import React from 'react';
 
 import {
-  Platform,
+
   Pressable,
   StyleSheet,
   Text,
@@ -206,12 +206,7 @@ export function HeroBanner({
         <BlurView
           intensity={75}
           tint="dark"
-          experimentalBlurMethod={
-            Platform.OS ===
-            'android'
-              ? 'dimezisBlurView'
-              : undefined
-          }
+          blurMethod="none"
           style={
             StyleSheet.absoluteFill
           }

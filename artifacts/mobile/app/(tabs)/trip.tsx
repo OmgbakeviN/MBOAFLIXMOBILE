@@ -12,6 +12,7 @@ import { DOCUMENTARIES } from '@/data/documentaries';
 import { TripPlanner } from '@/features/trip/TripPlanner';
 import { buildPreview, DEFAULT_INPUT, formatBudget, parseDraft, SavedDraft, STORAGE_KEY, TripInput } from '@/features/trip/planner';
 import { tripCopy } from '@/features/trip/copy';
+import { DiaryJournal } from '@/features/shop/DiaryPassport';
 
 const GOLD = '#D8B45A';
 const BG = '#0A0A0A';
@@ -91,6 +92,7 @@ export default function TripScreen() {
       <Text style={styles.section}>{c.booking}</Text><Text style={styles.small}>{c.bookingNote}</Text>
       {EXAMPLES.map((entry,i)=>{const content=findContent(entry.kind,entry.id);return <View key={entry.id} style={styles.card}><View style={styles.stopTop}>{content && <Image source={content.image} style={styles.thumb} resizeMode="cover"/>}<View style={{flex:1,gap:5}}><Text style={styles.eyebrow}>{c.example}</Text><Text style={styles.listTitle}>{c.bookingNames[i]}</Text><Text style={styles.muted}>{c.bookingTypes[i]}</Text><Text style={styles.eyebrow}>{formatBudget(entry.price,input.currency,lang)}</Text></View></View>{content && <Text style={styles.credit}>{c.photo} · {content.imageAttribution.author} · {content.imageAttribution.license}</Text>}<Action label={c.unavailable} disabled onPress={()=>{}}/></View>;})}
       <V2FeatureCard icon="book-open" eyebrow={t('v2.kitEyebrow')} title={t('v2.kitTitle')} description={t('v2.kitDescription')} action={t('v2.kitAction')} onPress={()=>router.push('/shop')}/>
+      <DiaryJournal />
       <View style={styles.card}><View style={styles.header}><Text style={styles.section}>{c.checklist}</Text><Text style={styles.eyebrow}>{checks.length}/{c.checks.length}</Text></View><Text style={styles.small}>{c.checklistNote}</Text><View style={styles.progress}><View style={[styles.progressFill,{width:`${checks.length/c.checks.length*100}%`}]}/></View>{c.checks.map((item,index)=>{const checked=checks.includes(index);return <Pressable key={index} accessibilityRole="checkbox" accessibilityState={{checked}} onPress={()=>setChecks(old=>old.includes(index)?old.filter(x=>x!==index):[...old,index])} style={styles.checkRow}><Feather name={checked?'check-circle':'plus'} size={20} color={checked?'#4CC38A':GOLD}/><Text style={[styles.body,{flex:1},checked && {textDecorationLine:'line-through',color:'#9A958A'}]}>{item}</Text></Pressable>;})}</View>
       <V2FeatureCard icon="compass" eyebrow="NKAP AI" title={t('v2.tripIntroTitle')} description={`${t('v2.tripIntroDescription')} ${c.aiNote}`} action={c.ask} onPress={()=>router.push('/ai')}/>
     </ScrollView>

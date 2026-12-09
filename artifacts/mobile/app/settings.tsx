@@ -24,6 +24,7 @@ import {
   useLanguage,
 } from '@/context/LanguageContext';
 import { useSettings } from '@/context/SettingsContext';
+import { COPY as PROFILE_COPY } from '@/features/passport/copy';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -37,16 +38,22 @@ export default function SettingsScreen() {
 
   const {
     language,
+    currentLanguage,
     changeLanguage,
   } = useLanguage();
 
   const {
     autoplayVideos,
+    dataSaver,
+    isReady: settingsReady,
+    setDataSaver,
     preferCaptions,
     setAutoplayVideos,
     setPreferCaptions,
     resetPlaybackSettings,
   } = useSettings();
+
+  const profileCopy = PROFILE_COPY[currentLanguage];
 
   const version =
     Constants.expoConfig?.version ??
@@ -158,9 +165,19 @@ export default function SettingsScreen() {
           subtitle={t('settings.playbackDescription')}
         >
           <ToggleRow
+            icon="sliders"
+            title={profileCopy.saver}
+            subtitle={profileCopy.saverDesc}
+            value={dataSaver}
+            disabled={!settingsReady}
+            onValueChange={setDataSaver}
+          />
+
+          <ToggleRow
             icon="play"
             title={t('settings.autoplay')}
-            subtitle={t('settings.autoplayDescription')}
+            subtitle={dataSaver ? profileCopy.saverLock : t('settings.autoplayDescription')}
+            disabled={dataSaver || !settingsReady}
             value={autoplayVideos}
             onValueChange={setAutoplayVideos}
           />
@@ -342,11 +359,13 @@ function ToggleRow({
   subtitle,
   value,
   onValueChange,
+  disabled = false,
 }: {
   icon: keyof typeof Feather.glyphMap;
   title: string;
   subtitle: string;
   value: boolean;
+  disabled?: boolean;
   onValueChange: (
     value: boolean
   ) => Promise<void>;
@@ -372,6 +391,7 @@ function ToggleRow({
 
       <Switch
         value={value}
+        disabled={disabled}
         onValueChange={(next) => {
           Haptics.selectionAsync();
           onValueChange(next);

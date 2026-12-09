@@ -247,12 +247,7 @@ export default function ExploreScreen() {
               <BlurView
                 intensity={65}
                 tint="dark"
-                experimentalBlurMethod={
-                  Platform.OS ===
-                  'android'
-                    ? 'dimezisBlurView'
-                    : undefined
-                }
+                blurMethod="none"
                 style={
                   StyleSheet.absoluteFill
                 }

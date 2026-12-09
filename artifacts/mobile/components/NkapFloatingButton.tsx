@@ -1,7 +1,7 @@
 import React from 'react';
 
 import {
-  Platform,
+
   Pressable,
   StyleSheet,
   Text,
@@ -37,11 +37,7 @@ export function NkapFloatingButton() {
       <BlurView
         intensity={80}
         tint="dark"
-        experimentalBlurMethod={
-          Platform.OS === 'android'
-            ? 'dimezisBlurView'
-            : undefined
-        }
+        blurMethod="none"
         style={StyleSheet.absoluteFill}
       />
 
