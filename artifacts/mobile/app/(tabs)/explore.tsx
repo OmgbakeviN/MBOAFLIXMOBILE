@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React, {
   useMemo,
   useState,
@@ -31,7 +32,6 @@ import { CategoryButton } from '@/components/CategoryButton';
 
 import { MovieCard } from '@/components/MovieCard';
 
-import { MOVIES } from '@/data/movies';
 
 import { CATEGORIES } from '@/data/categories';
 
@@ -44,6 +44,7 @@ type SortMode =
   | 'newest';
 
 export default function ExploreScreen() {
+  const { MOVIES } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -134,6 +135,7 @@ export default function ExploreScreen() {
 
       return result;
     }, [
+      MOVIES,
       search,
       activeCategory,
       sortMode,

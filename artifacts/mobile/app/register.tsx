@@ -46,7 +46,7 @@ export default function RegisterScreen() {
       redirect?: string;
     }>();
 
-  const { signIn } = useAuth();
+  const { register } = useAuth();
 
   const [name, setName] =
     useState('');
@@ -74,7 +74,7 @@ export default function RegisterScreen() {
     useState(false);
 
   const redirect =
-    typeof params.redirect === 'string'
+    typeof params.redirect === 'string' && params.redirect.startsWith('/') && !params.redirect.startsWith('//') && !params.redirect.includes('\\')
       ? params.redirect
       : '/';
 
@@ -95,7 +95,7 @@ export default function RegisterScreen() {
         t('auth.errors.invalidEmail');
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       nextErrors.password =
         t('auth.errors.passwordShort');
     }
@@ -135,9 +135,10 @@ export default function RegisterScreen() {
     setSubmitting(true);
 
     try {
-      await signIn({
+      await register({
         name: name.trim(),
         email: email.trim(),
+        password, acceptedTerms,
       });
 
       Haptics.notificationAsync(
@@ -154,7 +155,7 @@ export default function RegisterScreen() {
 
       Alert.alert(
         t('system.unableCreateAccount'),
-        t('system.pleaseTryAgain')
+        error instanceof Error ? error.message : t('system.pleaseTryAgain')
       );
     } finally {
       setSubmitting(false);

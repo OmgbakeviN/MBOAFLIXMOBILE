@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React, { useMemo } from 'react';
 
 import {
@@ -19,16 +20,15 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Feather from '@/components/FeatherCompat';
-import { FOOD_ITEMS } from '@/data/culture';
 import { Image } from 'expo-image';
 import { useCultureCopy } from '@/features/culture/CultureCards';
 import { MovieCard } from '@/components/MovieCard';
 import { THEME } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useWatchlist } from '@/context/WatchlistContext';
-import { MOVIES } from '@/data/movies';
 
 export default function WatchlistScreen() {
+  const { MOVIES, FOOD_ITEMS } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
   const { c } = useCultureCopy();
@@ -45,7 +45,7 @@ export default function WatchlistScreen() {
       movieIds
         .map((id) => MOVIES.find((movie) => movie.id === id))
         .filter((movie): movie is NonNullable<typeof movie> => Boolean(movie)),
-    [movieIds]
+    [movieIds, MOVIES]
   );
 
   const dishes = FOOD_ITEMS.filter(food => movieIds.includes(`food:${food.id}`));

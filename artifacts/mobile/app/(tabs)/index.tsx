@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React, {
   useMemo,
   useState,
@@ -37,16 +38,7 @@ import { SectionTitle } from '@/components/SectionTitle';
 import { V2FeatureCard } from '@/components/V2FeatureCard';
 
 import { CATEGORIES } from '@/data/categories';
-import { DOCUMENTARIES } from '@/data/documentaries';
 
-import {
-  FEATURED_MOVIE,
-  MOVIES,
-  NEW_RELEASES,
-  SERIES_EPISODES,
-  SHORTS,
-  TRENDING,
-} from '@/data/movies';
 
 import { THEME } from '@/constants/theme';
 import { categoryLabel } from '@/utils/localizedContent';
@@ -98,6 +90,7 @@ function GlassIconButton({
 }
 
 export default function HomeScreen() {
+  const { catalogOffline, MOVIES, FEATURED_MOVIE, NEW_RELEASES, SERIES_EPISODES, SHORTS, TRENDING, DOCUMENTARIES } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -130,7 +123,7 @@ export default function HomeScreen() {
     return filtered.length > 0
       ? filtered
       : TRENDING;
-  }, [activeCategory]);
+  }, [activeCategory, MOVIES, TRENDING]);
 
   return (
     <View style={styles.root}>
@@ -187,9 +180,10 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {catalogOffline && <Text style={{color:'#D8B45A',paddingHorizontal:20,paddingVertical:8}}>{t('common.offline',{defaultValue:'Offline catalogue / Catalogue hors ligne'})}</Text>}
         {/* HERO */}
 
-        <HeroBanner
+        {FEATURED_MOVIE && <HeroBanner
           movie={FEATURED_MOVIE}
           onPlay={() =>
             router.push(
@@ -201,7 +195,7 @@ export default function HomeScreen() {
               `/movie/${FEATURED_MOVIE.id}`
             )
           }
-        />
+        />}
 
         {/* CATEGORY FILTER */}
 

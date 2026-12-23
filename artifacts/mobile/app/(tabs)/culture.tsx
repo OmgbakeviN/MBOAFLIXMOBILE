@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React, {
   useMemo,
   useState,
@@ -22,7 +23,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CultureAdditions } from '@/features/culture/CultureCards';
 import { THEME } from '@/constants/theme';
 import { cultureCategoryLabel, cultureDescription, cultureTitle, localizedText } from '@/utils/localizedContent';
-import { CULTURE_ITEMS } from '@/data/culture';
 import { CultureItem } from '@/types';
 
 type CultureFilter =
@@ -71,6 +71,7 @@ const FILTERS: {
 ];
 
 export default function CultureScreen() {
+  const { CULTURE_ITEMS } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -92,7 +93,7 @@ export default function CultureScreen() {
         item.category ===
         activeFilter
     );
-  }, [activeFilter]);
+  }, [activeFilter, CULTURE_ITEMS]);
 
   return (
     <SafeAreaView

@@ -5,7 +5,7 @@ import {
   YouTubeSource,
 } from '@/types';
 
-interface CatalogRecord {
+export interface CatalogRecord {
   id: string;
   type: 'movie' | 'episode' | 'short';
   title: string;
@@ -109,7 +109,7 @@ const formatDuration = (
   return `${totalMinutes}m`;
 };
 
-const toMovie = (
+export const toMovie = (
   item: CatalogRecord
 ): Movie => {
   const firstGenre =

@@ -1,14 +1,15 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@/components/FeatherCompat';
-import { CULTURE_ITEMS } from '@/data/culture';
 import { CampusCard, useCultureCopy } from '@/features/culture/CultureCards';
 import { FILM_LOCATIONS } from '@/features/culture/filmLocations';
 import { localizedText } from '@/utils/localizedContent';
 export default function FilmTrailsScreen(){
+  const { CULTURE_ITEMS } = useCatalog();
   const router=useRouter();const {c,lang}=useCultureCopy();
   const sites=CULTURE_ITEMS.filter(x=>x.category==='historical_place'||['c21','c10'].includes(x.id));
   const map=(q:string)=>{void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`).catch(()=>{});};

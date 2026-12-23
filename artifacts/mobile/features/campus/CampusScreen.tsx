@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAccountStorage } from '@/hooks/useAccountStorage';
 import { useRouter } from 'expo-router';
 import Feather, { FeatherCompatName } from '@/components/FeatherCompat';
 import { V2PreviewScreen } from '@/components/V2PreviewScreen';
@@ -110,11 +110,11 @@ export default function CampusScreen() {
   return <CampusContent key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
 }
 function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;lang:Lang}) {
-  const c=COPY[lang];const router=useRouter();const key=STORE+scope;
+  const c=COPY[lang];const router=useRouter();const key=STORE+scope; const storage=useAccountStorage('campus',key);
   const [loaded,setLoaded]=useState(false);const [result,setResult]=useState<QuizResult|null>(null);
   const [demo,setDemo]=useState(false);const [demoSteps,setDemoSteps]=useState([false,false,false,false]);
   const [sheet,setSheet]=useState<'quiz'|'apply'|null>(null);const [now,setNow]=useState(Date.now());
-  useEffect(()=>{let active=true;AsyncStorage.getItem(key).then(raw=>{if(active)setResult(parseResult(raw));}).catch(()=>{}).finally(()=>{if(active)setLoaded(true);});return()=>{active=false;};},[key]);
+  useEffect(()=>{let active=true;storage.getItem().then(raw=>{if(active)setResult(parseResult(raw));}).catch(()=>{}).finally(()=>{if(active)setLoaded(true);});return()=>{active=false;};},[storage]);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer);},[]);
   const passed=!!result&&result.score>=PASS_MARK;
   const remaining=retryRemaining(result,now);
@@ -123,7 +123,7 @@ function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;
   const count=steps.filter(Boolean).length;
   const canPreview=demo&&count===4;
   const toggleDemo=()=>{setDemo(v=>!v);setDemoSteps([false,false,false,false]);setSheet(null);};
-  function onResult(value:QuizResult){setResult(value);setNow(Date.now());void AsyncStorage.setItem(key,JSON.stringify(value)).catch(()=>Alert.alert(c.storageError));}
+  function onResult(value:QuizResult){setResult(value);setNow(Date.now());void storage.setItem(JSON.stringify(value)).catch(()=>Alert.alert(c.storageError));}
   async function share(){try{await Share.share({message:`${c.shareMessage}\n${PLAY_LINK}`});}catch{Alert.alert(c.shareError);}}
   async function website(){try{await WebBrowser.openBrowserAsync(SCHOOL_LINK);}catch{Alert.alert(c.websiteError);}}
   const actions=[

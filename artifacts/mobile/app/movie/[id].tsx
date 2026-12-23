@@ -1,3 +1,7 @@
+import { useAuth } from '@/context/AuthContext';
+import { Redirect } from 'expo-router';
+import type { Movie } from '@/types';
+import { useCatalog } from '@/hooks/useCatalog';
 import React, {
   useMemo,
 } from 'react';
@@ -34,7 +38,6 @@ import { useTranslation } from 'react-i18next';
 
 import { MovieCard } from '@/components/MovieCard';
 
-import { MOVIES } from '@/data/movies';
 
 import { THEME } from '@/constants/theme';
 import { CampusCard, FilmLocationsCard } from '@/features/culture/CultureCards';
@@ -140,6 +143,19 @@ function DetailItem({
 ----------------------------------- */
 
 export default function MovieDetailScreen() {
+  const { MOVIES } = useCatalog();
+  const params=useLocalSearchParams<{id?:string|string[]}>();
+  const router=useRouter();
+  const {t}=useTranslation();
+  const id=Array.isArray(params.id)?params.id[0]:params.id;
+  const {isReady,isAuthenticated}=useAuth();
+  if(!isReady)return null;
+  if(!isAuthenticated)return <Redirect href={{pathname:'/login',params:{redirect:'/movie/'+encodeURIComponent(id??'')}}}/>;
+  const movie=MOVIES.find(item=>item.id===id);
+  if(!movie)return <View style={{flex:1,justifyContent:'center',alignItems:'center',backgroundColor:'#050505'}}><Text style={{color:'#fff'}}>{t('common.back')}</Text><Pressable onPress={()=>router.back()}><Text style={{color:'#D8B45A',padding:20}}>←</Text></Pressable></View>;
+  return <MovieDetailContent movie={movie} movies={MOVIES}/>;
+}
+function MovieDetailContent({movie,movies: MOVIES}:{movie:Movie;movies:Movie[]}) {
   const { t } = useTranslation();
   const params =
     useLocalSearchParams<{
@@ -149,15 +165,6 @@ export default function MovieDetailScreen() {
   const router = useRouter();
 
   const insets = useSafeAreaInsets();
-
-  const movieId = Array.isArray(params.id)
-    ? params.id[0]
-    : params.id;
-
-  const movie =
-    MOVIES.find(
-      (item) => item.id === movieId
-    ) ?? MOVIES[0];
 
   const {
     isSaved,
@@ -196,7 +203,7 @@ export default function MovieDetailScreen() {
       ...sameGenre,
       ...others,
     ].slice(0, 6);
-  }, [movie]);
+  }, [movie, MOVIES]);
 
 
   const toggleSaved = async () => {

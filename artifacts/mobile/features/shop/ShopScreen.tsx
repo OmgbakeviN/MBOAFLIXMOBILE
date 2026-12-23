@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import Feather from '@/components/FeatherCompat';
+import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { REGIONS, RegionId } from '@/features/passport/model';
 import { COPY } from './copy';
@@ -18,9 +19,15 @@ const BRACELET_IMAGE=require('./bracelet.webp');
 const REGIONS_IMAGE=require('./bracelet-regions.webp');
 
 export default function ShopScreen() {
+  const {user,isReady}=useAuth();
+  if(!isReady)return null;
+  return <ShopContent key={user?.id??'guest'}/>;
+}
+function ShopContent() {
   const router=useRouter();
   const {currentLanguage:lang}=useLanguage();
   const c=COPY[lang];
+  const {isAuthenticated}=useAuth();
   const {draft,ready,busy,error,update}=useShopDraft();
   const locked=!ready||busy;
   const [demo,setDemo]=useState(false);
@@ -99,7 +106,7 @@ export default function ShopScreen() {
       </View>
       <Text style={styles.notice}>{c.preview}</Text>
       {error&&<Text accessibilityLiveRegion="polite" style={styles.notice}>{c.storageError}</Text>}
-      <View style={styles.hero}>
+      <Text style={s.muted}>{isAuthenticated?(lang==='fr'?'Panier et journal synchronisés · aucun paiement réel.':'Cart and journal synced · no real payment.'):(lang==='fr'?'Mode invité : données locales.':'Guest mode: local data.')}</Text><View style={styles.hero}>
         <LinearGradient colors={['#302511','#1A150D','#15120D']} style={StyleSheet.absoluteFill}/>
         <Text style={s.eyebrow}>{c.kit.toUpperCase()}</Text>
         <Image source={KIT_IMAGE} resizeMode="cover" style={s.image} accessibilityLabel={c.kitTitle}/>

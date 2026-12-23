@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React, { useMemo, useState } from 'react';
 
 import {
@@ -20,10 +21,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCultureCopy } from '@/features/culture/CultureCards';
 import { THEME } from '@/constants/theme';
 import { foodDescription, foodIngredients, foodRegion } from '@/utils/localizedContent';
-import { FOOD_ITEMS } from '@/data/culture';
 import { FoodItem } from '@/types';
 
 export default function FoodScreen() {
+  const { FOOD_ITEMS } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
   const { c } = useCultureCopy();
@@ -37,7 +38,7 @@ export default function FoodScreen() {
         (item) =>
           item.id === selectedId
       ) ?? FOOD_ITEMS[0],
-    [selectedId]
+    [selectedId, FOOD_ITEMS]
   );
 
   if (!selectedFood) {

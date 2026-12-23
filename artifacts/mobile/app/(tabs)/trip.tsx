@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import { useCatalog } from '@/hooks/useCatalog';
+import React, { useState, useEffect } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/context/AuthContext';
+import { useAccountStorage } from '@/hooks/useAccountStorage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Feather from '@/components/FeatherCompat';
 import { V2FeatureCard } from '@/components/V2FeatureCard';
-import { CULTURE_ITEMS, FOOD_ITEMS } from '@/data/culture';
-import { DOCUMENTARIES } from '@/data/documentaries';
 import { TripPlanner } from '@/features/trip/TripPlanner';
 import { buildPreview, DEFAULT_INPUT, formatBudget, parseDraft, SavedDraft, STORAGE_KEY, TripInput } from '@/features/trip/planner';
 import { tripCopy } from '@/features/trip/copy';
@@ -21,14 +21,22 @@ const EXAMPLES = [
   { kind: 'culture', id: 'c10', price: 45 },
   { kind: 'food', id: 'f1', price: 18 },
 ] as const;
-function findContent(kind: string, id: string) {
-  return kind === 'culture' ? CULTURE_ITEMS.find(x => x.id === id) : kind === 'food' ? FOOD_ITEMS.find(x => x.id === id) : DOCUMENTARIES.find(x => x.id === id);
-}
 function Action({ label, onPress, primary = false, disabled = false }: {label: string; onPress: () => void; primary?: boolean; disabled?: boolean}) {
   return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={({pressed}) => [styles.action,primary && styles.primary,(pressed || disabled) && {opacity:.5}]}><Text style={[styles.actionText,primary && {color:'#111'}]}>{label}</Text></Pressable>;
 }
 
 export default function TripScreen() {
+  const {user,isReady}=useAuth();
+  if(!isReady)return null;
+  return <TripContent key={user?.id??'guest'}/>;
+}
+function TripContent() {
+  const { CULTURE_ITEMS, FOOD_ITEMS, DOCUMENTARIES } = useCatalog();
+function findContent(kind: string, id: string) {
+  return kind === 'culture' ? CULTURE_ITEMS.find(x => x.id === id) : kind === 'food' ? FOOD_ITEMS.find(x => x.id === id) : DOCUMENTARIES.find(x => x.id === id);
+}
+
+  const storage=useAccountStorage('trip',STORAGE_KEY);
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
   const c = tripCopy[lang];
@@ -39,6 +47,7 @@ export default function TripScreen() {
   const [notice,setNotice] = useState<keyof typeof c | null>(null);
   const [busy,setBusy] = useState(false);
   const [checks,setChecks] = useState<number[]>([]);
+  useEffect(()=>{setInput(DEFAULT_INPUT);setDraft(null);setNotice(null);},[storage.scope]);
   const stops = draft ? buildPreview(draft.input) : [];
   const changed = draft !== null && JSON.stringify(input) !== JSON.stringify(draft.input);
   const changeInput = (value: TripInput) => {setInput(value); setNotice(null);};
@@ -51,19 +60,19 @@ export default function TripScreen() {
   const save = async () => {
     if (!draft || !draft.included.length || changed || busy) return;
     setBusy(true);
-    try {await AsyncStorage.setItem(STORAGE_KEY,JSON.stringify(draft));setNotice('saved');}
+    try {await storage.setItem(JSON.stringify(draft));setNotice('saved');}
     catch {setNotice('saveError');} finally {setBusy(false);}
   };
   const load = async () => {
     if (busy) return;
     setBusy(true);
-    try {const raw = await AsyncStorage.getItem(STORAGE_KEY); if (!raw) {setNotice('empty');return;} const saved = parseDraft(raw);if(!saved){setNotice('restoreError');return;}setInput(saved.input);setDraft(saved);setNotice(null);}
+    try {const raw = await storage.getItem(); if (!raw) {setNotice('empty');return;} const saved = parseDraft(raw);if(!saved){setNotice('restoreError');return;}setInput(saved.input);setDraft(saved);setNotice(null);}
     catch {setNotice('restoreError');} finally {setBusy(false);}
   };
   const clear = async () => {
     if (busy) return;
     setBusy(true);
-    try {await AsyncStorage.removeItem(STORAGE_KEY);setNotice('deleted');}
+    try {await storage.removeItem();setNotice('deleted');}
     catch {setNotice('clearError');} finally {setBusy(false);}
   };
   const openStory = (kind:string,id:string) => router.push(`/discover/${kind}/${id}` as never);
@@ -88,7 +97,7 @@ export default function TripScreen() {
         </View>;})}
         <View style={styles.card}><Text style={styles.muted}>{c.budgetLabel}</Text><Text style={styles.amount}>{formatBudget(draft.input.budgetUsd,draft.input.currency,lang)}</Text>{draft.input.currency!=='USD' && <Text style={styles.small}>{c.fx}</Text>}<Text style={styles.small}>{c.noEstimate}</Text><Text style={styles.small}>{c.warning}</Text><Action label={c.save} primary disabled={busy || changed || !draft.included.length} onPress={save}/>{!draft.included.length && <Text style={styles.small}>{c.selectStop}</Text>}</View>
       </View>}
-      <View style={styles.card}><View style={styles.inline}><Feather name="bookmark" size={20} color={GOLD}/><Text style={styles.section}>{c.offline}</Text></View><Text style={styles.small}>{c.offlineNote}</Text><Action label={c.load} disabled={busy} onPress={load}/><Action label={c.clear} disabled={busy} onPress={clear}/>{typeof status==='string' && <Text accessibilityLiveRegion="polite" style={styles.small}>{status}</Text>}</View>
+      <View style={styles.card}><View style={styles.inline}><Feather name="bookmark" size={20} color={GOLD}/><Text style={styles.section}>{c.offline}</Text></View><Text style={styles.small}>{storage.signedIn?(lang==='fr'?'Brouillon synchronisé avec votre compte. Connexion requise pour enregistrer.':'Draft synced to your account. Internet required to save.'):c.offlineNote}</Text><Action label={c.load} disabled={busy} onPress={load}/><Action label={c.clear} disabled={busy} onPress={clear}/>{typeof status==='string' && <Text accessibilityLiveRegion="polite" style={styles.small}>{status}</Text>}</View>
       <Text style={styles.section}>{c.booking}</Text><Text style={styles.small}>{c.bookingNote}</Text>
       {EXAMPLES.map((entry,i)=>{const content=findContent(entry.kind,entry.id);return <View key={entry.id} style={styles.card}><View style={styles.stopTop}>{content && <Image source={content.image} style={styles.thumb} resizeMode="cover"/>}<View style={{flex:1,gap:5}}><Text style={styles.eyebrow}>{c.example}</Text><Text style={styles.listTitle}>{c.bookingNames[i]}</Text><Text style={styles.muted}>{c.bookingTypes[i]}</Text><Text style={styles.eyebrow}>{formatBudget(entry.price,input.currency,lang)}</Text></View></View>{content && <Text style={styles.credit}>{c.photo} · {content.imageAttribution.author} · {content.imageAttribution.license}</Text>}<Action label={c.unavailable} disabled onPress={()=>{}}/></View>;})}
       <V2FeatureCard icon="book-open" eyebrow={t('v2.kitEyebrow')} title={t('v2.kitTitle')} description={t('v2.kitDescription')} action={t('v2.kitAction')} onPress={()=>router.push('/shop')}/>

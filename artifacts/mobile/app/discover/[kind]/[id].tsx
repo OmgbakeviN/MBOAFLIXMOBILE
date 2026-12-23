@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import React from 'react';
 
 import {
@@ -25,11 +26,6 @@ import { CampusCard, CultureTripCard } from '@/features/culture/CultureCards';
 import { RecipePanel } from '@/features/culture/RecipePanel';
 import { THEME } from '@/constants/theme';
 import {
-  CULTURE_ITEMS,
-  FOOD_ITEMS,
-} from '@/data/culture';
-import { DOCUMENTARIES } from '@/data/documentaries';
-import {
   ContentSource,
   CultureItem,
   EditorialDocumentary,
@@ -53,6 +49,7 @@ type DetailKind =
   | 'documentary';
 
 export default function DiscoveryDetailScreen() {
+  const { CULTURE_ITEMS, FOOD_ITEMS, DOCUMENTARIES } = useCatalog();
   const router = useRouter();
 
   const params = useLocalSearchParams<{
@@ -116,6 +113,7 @@ export default function DiscoveryDetailScreen() {
 }
 
 function CultureDetail({ item }: { item: CultureItem }) {
+  const { CULTURE_ITEMS } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -173,6 +171,7 @@ function CultureDetail({ item }: { item: CultureItem }) {
 }
 
 function FoodDetail({ food }: { food: FoodItem }) {
+  const { FOOD_ITEMS } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -238,6 +237,7 @@ function DocumentaryDetail({
 }: {
   documentary: EditorialDocumentary;
 }) {
+  const { DOCUMENTARIES } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
 

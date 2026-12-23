@@ -59,7 +59,7 @@ export default function LoginScreen() {
     useState(false);
 
   const redirect =
-    typeof params.redirect === 'string'
+    typeof params.redirect === 'string' && params.redirect.startsWith('/') && !params.redirect.startsWith('//') && !params.redirect.includes('\\')
       ? params.redirect
       : '/';
 
@@ -85,7 +85,7 @@ export default function LoginScreen() {
       nextErrors.password =
         t('auth.errors.passwordRequired');
     } else if (
-      password.length < 6
+      password.length < 8
     ) {
       nextErrors.password =
         t('auth.errors.passwordLength');
@@ -116,20 +116,7 @@ export default function LoginScreen() {
       const cleanEmail =
         email.trim();
 
-      const defaultName =
-        cleanEmail
-          .split('@')[0]
-          .replace(/[._-]+/g, ' ')
-          .replace(
-            /\b\w/g,
-            (character) =>
-              character.toUpperCase()
-          ) || 'MBOA User';
-
-      await signIn({
-        name: defaultName,
-        email: cleanEmail,
-      });
+      await signIn({email: cleanEmail, password});
 
       Haptics.notificationAsync(
         Haptics
@@ -145,7 +132,7 @@ export default function LoginScreen() {
 
       Alert.alert(
         t('system.unableSignIn'),
-        t('system.pleaseTryAgain')
+        error instanceof Error ? error.message : t('system.pleaseTryAgain')
       );
     } finally {
       setSubmitting(false);

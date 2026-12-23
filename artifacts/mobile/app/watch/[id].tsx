@@ -1,3 +1,6 @@
+import { useAuth } from '@/context/AuthContext';
+import { Redirect } from 'expo-router';
+import { useCatalog } from '@/hooks/useCatalog';
 import React, {
   useEffect,
   useMemo,
@@ -28,7 +31,6 @@ import { MboaYouTubePlayer } from '@/components/MboaYouTubePlayer';
 import { THEME } from '@/constants/theme';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSettings } from '@/context/SettingsContext';
-import { MOVIES } from '@/data/movies';
 import {
   formatViews,
   genreLabel,
@@ -36,6 +38,14 @@ import {
 } from '@/utils/localizedContent';
 
 export default function WatchScreen() {
+  const {isReady,isAuthenticated}=useAuth();
+  const params=useLocalSearchParams<{id?:string;source?:string}>();
+  if(!isReady)return null;
+  if(!isAuthenticated)return <Redirect href={{pathname:'/login',params:{redirect:'/watch/'+encodeURIComponent(params.id??'')+(params.source==='trailer'?'?source=trailer':'')}}}/>;
+  return <WatchContent/>;
+}
+function WatchContent() {
+  const { MOVIES } = useCatalog();
   const router = useRouter();
   const { t } = useTranslation();
   const { width: screenWidth } =
@@ -134,7 +144,7 @@ export default function WatchScreen() {
         (a.episodeNumber ?? 0) -
         (b.episodeNumber ?? 0)
     )[0];
-  }, [movie]);
+  }, [movie, MOVIES]);
 
   if (!movie) {
     return (

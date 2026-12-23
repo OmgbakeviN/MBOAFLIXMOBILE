@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAccountStorage } from '@/hooks/useAccountStorage';
 import { useLanguage } from '@/context/LanguageContext';
 import { COPY } from './copy';
 import { City, parseShopDraft, SHOP_KEY } from './model';
@@ -9,6 +9,7 @@ import { Action, Card, Heading, s, StampGrid } from './ui';
 
 export function DiaryPassport() {
   const router=useRouter();
+  const storage=useAccountStorage('shop',SHOP_KEY);
   const {currentLanguage}=useLanguage();
   const c=COPY[currentLanguage];
   const [stamps,setStamps]=useState<City[]>([]);
@@ -16,9 +17,10 @@ export function DiaryPassport() {
   useFocusEffect(useCallback(()=>{
     let active=true;
     setError(false);
-    AsyncStorage.getItem(SHOP_KEY).then(raw=>{if(active)setStamps(parseShopDraft(raw).stamps);}).catch(()=>{if(active)setError(true);});
+    if(!storage.ready)return;
+    setStamps([]);storage.getItem().then(raw=>{if(active)setStamps(parseShopDraft(raw).stamps);}).catch(()=>{if(active)setError(true);});
     return()=>{active=false;};
-  },[]));
+  },[storage]));
   return <View style={{marginBottom:16}}>
     <Card gold>
       <Text style={s.chip}>{c.demo}</Text><Heading>{c.passport}</Heading>
@@ -31,6 +33,7 @@ export function DiaryPassport() {
 
 export function DiaryJournal() {
   const router=useRouter();
+  const storage=useAccountStorage('shop',SHOP_KEY);
   const {currentLanguage:lang}=useLanguage();
   const c=COPY[lang];
   const [note,setNote]=useState('');
@@ -38,9 +41,10 @@ export function DiaryJournal() {
   useFocusEffect(useCallback(()=>{
     let active=true;
     setError(false);
-    AsyncStorage.getItem(SHOP_KEY).then(raw=>{if(active)setNote(parseShopDraft(raw).journal);}).catch(()=>{if(active)setError(true);});
+    if(!storage.ready)return;
+    setNote('');storage.getItem().then(raw=>{if(active)setNote(parseShopDraft(raw).journal);}).catch(()=>{if(active)setError(true);});
     return()=>{active=false;};
-  },[]));
+  },[storage]));
   return <Card>
     <Heading>Trip Journal · Smart Diary</Heading>
     <Text style={s.chip}>{c.demo}</Text>
