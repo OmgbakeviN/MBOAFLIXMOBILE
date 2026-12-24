@@ -1,0 +1,332 @@
+diff --git a/artifacts/mobile/app/watch/[id].tsx b/artifacts/mobile/app/watch/[id].tsx
+index 49a44ac..2b0c3cf 100644
+--- a/artifacts/mobile/app/watch/[id].tsx
++++ b/artifacts/mobile/app/watch/[id].tsx
+@@ -43,7 +43,7 @@ export default function WatchScreen() {
+   const params=useLocalSearchParams<{id?:string;source?:string}>();
+   if(!isReady)return null;
+   if(!isAuthenticated)return <Redirect href={{pathname:'/login',params:{redirect:'/watch/'+encodeURIComponent(params.id??'')+(params.source==='trailer'?'?source=trailer':'')}}}/>;
+-  return <WatchContent/>;
++  return <WatchContent key={JSON.stringify([params.id, params.source])} />;
+ }
+ function WatchContent() {
+   const { MOVIES } = useCatalog();
+@@ -98,6 +98,7 @@ function WatchContent() {
+   const [playing, setPlaying] =
+     useState(autoplayVideos);
+ 
++  const [attempt, setAttempt] = useState(0);
+   const [playerError, setPlayerError] =
+     useState<string | null>(null);
+ 
+@@ -120,7 +121,7 @@ function WatchContent() {
+     980
+   );
+   const playerHeight =
+-    playerWidth * (9 / 16);
++    Math.max(200, playerWidth * (9 / 16));
+ 
+   const nextEpisode = useMemo(() => {
+     if (
+@@ -192,6 +193,23 @@ function WatchContent() {
+         })
+       : undefined;
+ 
++  const errorHint = (() => {
++    switch (playerError) {
++      case '101':
++      case '150':
++        return t('player.embedBlocked');
++      case '100':
++        return t('player.videoMissing');
++      case '153':
++        return t('player.clientError');
++      case 'network':
++      case 'timeout':
++        return t('player.networkError');
++      default:
++        return t('player.playbackErrorHint');
++    }
++  })();
++
+   const openYouTube = () => {
+     Haptics.selectionAsync();
+     Linking.openURL(
+@@ -276,7 +294,7 @@ function WatchContent() {
+       >
+         <View style={styles.playerShell}>
+           <MboaYouTubePlayer
+-            key={youtubeSource.videoId}
++            key={[youtubeSource.videoId, attempt, currentLanguage, preferCaptions].join(':')}
+             videoId={youtubeSource.videoId}
+             width={playerWidth}
+             height={playerHeight}
+@@ -322,8 +340,21 @@ function WatchContent() {
+                 {t('player.playbackError')}
+               </Text>
+               <Text style={styles.errorText}>
+-                {t('player.playbackErrorHint')}
++                {errorHint}
++                {/^[0-9]+$/.test(playerError) ? ` (YouTube · ${playerError})` : ''}
+               </Text>
++              <Pressable
++                accessibilityRole="button"
++                onPress={() => {
++                  setPlayingId(null);
++                  setPlayerError(null);
++                  setPlaying(autoplayVideos);
++                  setAttempt((previous) => previous + 1);
++                }}
++                style={{ paddingVertical: 12, alignSelf: 'flex-start' }}
++              >
++                <Text style={styles.secondaryButtonText}>{t('common.retry')}</Text>
++              </Pressable>
+             </View>
+           </View>
+         )}
+@@ -655,10 +686,10 @@ const styles = StyleSheet.create({
+     fontWeight: '700',
+   },
+   errorText: {
+-    color: 'rgba(255,255,255,0.45)',
+-    fontSize: 9.5,
+-    lineHeight: 14,
+-    marginTop: 3,
++    color: 'rgba(255,255,255,0.8)',
++    fontSize: 13,
++    lineHeight: 18,
++    marginTop: 5,
+   },
+   info: {
+     paddingHorizontal: 18,
+diff --git a/artifacts/mobile/components/MboaYouTubePlayer.tsx b/artifacts/mobile/components/MboaYouTubePlayer.tsx
+index 2d798f8..0f0a384 100644
+--- a/artifacts/mobile/components/MboaYouTubePlayer.tsx
++++ b/artifacts/mobile/components/MboaYouTubePlayer.tsx
+@@ -1,13 +1,7 @@
+-import React, {
+-  useMemo,
+-} from 'react';
+-
+-import {
+-  StyleSheet,
+-  View,
+-} from 'react-native';
+-
+-import YoutubePlayer from 'react-native-youtube-iframe';
++import React, { useEffect, useMemo, useRef, useState } from 'react';
++import { View } from 'react-native';
++import { WebView } from 'react-native-webview';
++import { expo } from '../app.json';
+ 
+ export interface MboaYouTubePlayerProps {
+   videoId: string;
+@@ -16,75 +10,113 @@ export interface MboaYouTubePlayerProps {
+   playing: boolean;
+   captionLanguage: 'fr' | 'en';
+   preferCaptions: boolean;
+-  onChangeState?: (
+-    state: string
+-  ) => void;
+-  onError?: (
+-    error: string
+-  ) => void;
++  onChangeState?: (state: string) => void;
++  onError?: (error: string) => void;
+   title?: string;
+ }
+ 
++// A WebView with local HTML needs an HTTPS base URL to identify the app to YouTube.
++const origin = 'https://' + expo.android.package.toLowerCase();
++const baseUrl = origin + '/';
++const states: Record<string, string> = {
++  '-1': 'unstarted', '0': 'ended', '1': 'playing', '2': 'paused',
++  '3': 'buffering', '5': 'cued',
++};
++
++function playerPage(videoId: string, language: 'fr' | 'en', captions: boolean) {
++  // The catalogue comes from the API. Never interpolate arbitrary text into a script.
++  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
++  const options = JSON.stringify({
++    videoId, width: '100%', height: '100%',
++    playerVars: {
++      origin, playsinline: 1, controls: 1, fs: 1, hl: language,
++      cc_lang_pref: language, cc_load_policy: captions ? 1 : 0,
++    },
++  }).replace(/</g, '\\u003c');
++  return {
++    baseUrl,
++    html: `<!doctype html>
++<html><head>
++<meta name="viewport" content="width=device-width,initial-scale=1">
++<meta name="referrer" content="strict-origin-when-cross-origin">
++<style>html,body,#player{margin:0;width:100%;height:100%;border:0;background:black;overflow:hidden}</style>
++</head><body><div id="player"></div>
++<script>
++  var player;
++  function send(value) { window.ReactNativeWebView.postMessage(value); }
++  var timer = setTimeout(function () { send('error:timeout'); }, 20000);
++  function fail(code) { clearTimeout(timer); send('error:' + code); }
++  function onYouTubeIframeAPIReady() {
++    var options = ${options};
++    options.events = {
++      onReady: function () { clearTimeout(timer); send('ready'); },
++      onStateChange: function (event) { send('state:' + event.data); },
++      onError: function (event) { fail(event.data); }
++    };
++    player = new YT.Player('player', options);
++  }
++</script>
++<script src="https://www.youtube.com/iframe_api" onerror="fail('network')"></script>
++</body></html>`,
++  };
++}
++
+ export function MboaYouTubePlayer({
+-  videoId,
+-  width,
+-  height,
+-  playing,
+-  captionLanguage,
+-  preferCaptions,
+-  onChangeState,
+-  onError,
++  videoId, width, height, playing, captionLanguage, preferCaptions,
++  onChangeState, onError, title,
+ }: MboaYouTubePlayerProps) {
+-  const playerParams = useMemo(
+-    () => ({
+-      playsinline: true,
+-      cc_lang_pref:
+-        captionLanguage,
+-      cc_load_policy:
+-        preferCaptions ? 1 : 0,
+-    }),
+-    [
+-      captionLanguage,
+-      preferCaptions,
+-    ]
++  const webView = useRef<WebView<unknown>>(null);
++  const [ready, setReady] = useState(false);
++  const actualPlaying = useRef(false);
++  // Keep the document stable across play, pause and Campus progress updates.
++  const source = useMemo(
++    () => playerPage(videoId, captionLanguage, preferCaptions),
++    [videoId, captionLanguage, preferCaptions],
+   );
+ 
++  useEffect(() => {
++    if (!source) onError?.('2');
++  }, [source, onError]);
++
++  useEffect(() => {
++    if (!ready || playing === actualPlaying.current) return;
++    webView.current?.injectJavaScript(
++      playing ? 'player.playVideo(); true;' : 'player.pauseVideo(); true;',
++    );
++  }, [playing, ready]);
++
+   return (
+-    <View
+-      style={[
+-        styles.container,
+-        {
+-          width,
+-          height,
+-        },
+-      ]}
+-    >
+-      <YoutubePlayer
+-        height={height}
+-        width={width}
+-        play={playing}
+-        videoId={videoId}
+-        onChangeState={(state: string) =>
+-          onChangeState?.(
+-            String(state)
+-          )
+-        }
+-        onError={(error: string) =>
+-          onError?.(
+-            String(error)
+-          )
+-        }
+-        initialPlayerParams={
+-          playerParams as any
+-        }
+-      />
++    <View style={{ width, height, backgroundColor: '#000' }}>
++      {source && (
++        <WebView<unknown>
++          ref={webView}
++          accessibilityLabel={title}
++          source={source}
++          style={{ backgroundColor: '#000' }}
++          allowsInlineMediaPlayback
++          allowsFullscreenVideo
++          mediaPlaybackRequiresUserAction={false}
++          scrollEnabled={false}
++          onShouldStartLoadWithRequest={({ url, isTopFrame }) =>
++            isTopFrame === false || url === baseUrl || url === 'about:blank' ||
++            url.startsWith('https://www.youtube.com/embed/')
++          }
++          onError={() => onError?.('network')}
++          onRenderProcessGone={() => onError?.('network')}
++          onMessage={({ nativeEvent: { data } }) => {
++            if (data === 'ready') {
++              setReady(true);
++            } else if (/^error:(\d+|network|timeout)$/.test(data)) {
++              onError?.(data.slice(6));
++            } else if (/^state:(-1|[01235])$/.test(data)) {
++              const state = states[data.slice(6)];
++              if (state === 'playing') actualPlaying.current = true;
++              if (state === 'paused' || state === 'ended') actualPlaying.current = false;
++              onChangeState?.(state);
++            }
++          }}
++        />
++      )}
+     </View>
+   );
+ }
+-
+-const styles = StyleSheet.create({
+-  container: {
+-    overflow: 'hidden',
+-    backgroundColor: '#000000',
+-  },
+-});
+diff --git a/artifacts/mobile/i18n/locales/en.ts b/artifacts/mobile/i18n/locales/en.ts
+index 9653716..036e477 100644
+--- a/artifacts/mobile/i18n/locales/en.ts
++++ b/artifacts/mobile/i18n/locales/en.ts
+@@ -360,7 +360,11 @@ export const en = {
+     pause: 'Pause',
+     openYouTube: 'Open in YouTube',
+     playbackError: 'The embedded player could not start this video.',
+-    playbackErrorHint: 'The video may block embedded playback or YouTube may require a different client context. You can still open the authorized source on YouTube.',
++    playbackErrorHint: 'Try again or open this video in YouTube.',
++    embedBlocked: 'The channel does not allow embedded playback. Open this video in YouTube.',
++    videoMissing: 'This video is private or unavailable. Try another title.',
++    clientError: 'YouTube could not identify the app. Report this code to the MBOA FLIX team.',
++    networkError: 'Could not load YouTube. Check your connection and try again.',
+     unavailable: 'Video unavailable',
+     unavailableText: 'No authorized YouTube video is attached to this content yet.',
+     contentNotFound: 'This MBOA FLIX catalogue item could not be found.',
+diff --git a/artifacts/mobile/i18n/locales/fr.ts b/artifacts/mobile/i18n/locales/fr.ts
+index 8ace6ef..a8bcdf5 100644
+--- a/artifacts/mobile/i18n/locales/fr.ts
++++ b/artifacts/mobile/i18n/locales/fr.ts
+@@ -360,7 +360,11 @@ export const fr = {
+     pause: 'Pause',
+     openYouTube: 'Ouvrir dans YouTube',
+     playbackError: 'Le lecteur intégré n’a pas pu démarrer cette vidéo.',
+-    playbackErrorHint: 'La vidéo peut bloquer la lecture intégrée ou YouTube peut demander un autre contexte client. Vous pouvez toujours ouvrir la source autorisée sur YouTube.',
++    playbackErrorHint: 'Réessayez ou ouvrez la vidéo dans YouTube.',
++    embedBlocked: 'La chaîne ne permet pas la lecture dans une application externe. Ouvrez la vidéo dans YouTube.',
++    videoMissing: 'La vidéo est privée ou indisponible. Essayez un autre titre.',
++    clientError: 'YouTube n’a pas pu identifier l’application. Signalez ce code à l’équipe MBOA FLIX.',
++    networkError: 'Impossible de charger YouTube. Vérifiez votre connexion et réessayez.',
+     unavailable: 'Vidéo indisponible',
+     unavailableText: 'Aucune vidéo YouTube autorisée n’est encore associée à ce contenu.',
+     contentNotFound: 'Ce contenu du catalogue MBOA FLIX est introuvable.',

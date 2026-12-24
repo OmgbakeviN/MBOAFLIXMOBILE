@@ -1,0 +1,632 @@
+diff --git a/artifacts/mobile/app/discover/[kind]/[id].tsx b/artifacts/mobile/app/discover/[kind]/[id].tsx
+index 1201c24..a21258d 100644
+--- a/artifacts/mobile/app/discover/[kind]/[id].tsx
++++ b/artifacts/mobile/app/discover/[kind]/[id].tsx
+@@ -1,3 +1,4 @@
++import { ActivityNote } from '@/features/campus/ActivityNote';
+ import { useCatalog } from '@/hooks/useCatalog';
+ import React from 'react';
+ 
+@@ -131,6 +132,7 @@ function CultureDetail({ item }: { item: CultureItem }) {
+       region={item.region ? localizedText(item.region) : undefined}
+       onBack={() => router.back()}
+     >
++      <ActivityNote kind="culture" id={item.id} />
+       <InfoSection title={t('details.about')}>
+         <Text style={styles.bodyText}>
+           {cultureDescription(t, item)}
+diff --git a/artifacts/mobile/app/privacy.tsx b/artifacts/mobile/app/privacy.tsx
+index 6268c45..054993b 100644
+--- a/artifacts/mobile/app/privacy.tsx
++++ b/artifacts/mobile/app/privacy.tsx
+@@ -20,7 +20,7 @@ export default function PrivacyPolicyScreen() {
+         </Text>
+ 
+         <Text style={styles.updated}>
+-          Dernière mise à jour : 17 août 2026
++          Dernière mise à jour : 23 décembre 2026
+         </Text>
+ 
+         <Section title="1. Introduction">
+@@ -31,11 +31,15 @@ export default function PrivacyPolicyScreen() {
+         </Section>
+ 
+         <Section title="2. Informations de profil">
+-          Dans la version actuelle de MBOA FLIX, certaines informations
+-          comme le nom et l'adresse e-mail peuvent être saisies afin de
+-          personnaliser l'expérience utilisateur. Ces informations sont
+-          actuellement conservées localement sur l'appareil et ne sont
+-          pas utilisées à des fins publicitaires.
++          Si vous créez un compte, votre nom, votre adresse e-mail et les données synchronisées
++          sont enregistrés sur le serveur MBOA FLIX. Campus y conserve vos résultats de quiz et
++          vos attributions de coupons.
++          {'\n\n'}
++          Si vous activez le suivi Campus, les identifiants des fiches Culture et des films
++          concernés et les durées validées servent à calculer votre progression. Le suivi peut
++          être suspendu dans Campus. Vos acquis restent enregistrés. Vous pouvez consulter ces
++          données ou supprimer votre compte dans Mes données. Un code déjà attribué reste
++          indisponible après suppression du compte, sans lien avec votre identité.
+         </Section>
+ 
+         <Section title="3. Préférences de l'application">
+diff --git a/artifacts/mobile/app/watch/[id].tsx b/artifacts/mobile/app/watch/[id].tsx
+index d60399e..49a44ac 100644
+--- a/artifacts/mobile/app/watch/[id].tsx
++++ b/artifacts/mobile/app/watch/[id].tsx
+@@ -1,3 +1,4 @@
++import { ActivityNote } from '@/features/campus/ActivityNote';
+ import { useAuth } from '@/context/AuthContext';
+ import { Redirect } from 'expo-router';
+ import { useCatalog } from '@/hooks/useCatalog';
+@@ -93,6 +94,7 @@ function WatchContent() {
+       : movie.youtube
+     : undefined;
+ 
++  const [playingId, setPlayingId] = useState<string | null>(null);
+   const [playing, setPlaying] =
+     useState(autoplayVideos);
+ 
+@@ -274,6 +276,7 @@ function WatchContent() {
+       >
+         <View style={styles.playerShell}>
+           <MboaYouTubePlayer
++            key={youtubeSource.videoId}
+             videoId={youtubeSource.videoId}
+             width={playerWidth}
+             height={playerHeight}
+@@ -282,6 +285,7 @@ function WatchContent() {
+             preferCaptions={preferCaptions}
+             title={movie.title}
+             onChangeState={(state) => {
++              setPlayingId(state === 'playing' ? youtubeSource.videoId : null);
+               if (state === 'playing') {
+                 setPlaying(true);
+                 setPlayerError(null);
+@@ -295,12 +299,17 @@ function WatchContent() {
+               }
+             }}
+             onError={(error) => {
++              setPlayingId(null);
+               setPlayerError(error);
+               setPlaying(false);
+             }}
+           />
+         </View>
+ 
++        {!isTrailer && (movie.contentType === 'short' || movie.contentType === 'movie') && (
++          <ActivityNote kind="films" id={movie.id} playing={playingId === youtubeSource.videoId} />
++        )}
++
+         {playerError && (
+           <View style={styles.errorCard}>
+             <Feather
+diff --git a/artifacts/mobile/components/MboaYouTubePlayer.web.tsx b/artifacts/mobile/components/MboaYouTubePlayer.web.tsx
+index 3705536..9fc41f8 100644
+--- a/artifacts/mobile/components/MboaYouTubePlayer.web.tsx
++++ b/artifacts/mobile/components/MboaYouTubePlayer.web.tsx
+@@ -1,4 +1,4 @@
+-import React from 'react';
++import React, { useEffect, useRef } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ import type { MboaYouTubePlayerProps } from './MboaYouTubePlayer';
+ 
+@@ -10,10 +10,32 @@ export function MboaYouTubePlayer({
+   playing,
+   captionLanguage,
+   preferCaptions,
++  onChangeState,
+   title = 'MBOA FLIX YouTube player',
+ }: MboaYouTubePlayerProps) {
++  const frame = useRef<HTMLIFrameElement>(null);
++  useEffect(() => {
++    const handle = (event: MessageEvent) => {
++      if (event.origin !== 'https://www.youtube.com' || event.source !== frame.current?.contentWindow) return;
++      try {
++        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
++        const state = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
++        if (typeof state !== 'number') return;
++        onChangeState?.(
++          ({ 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering' } as Record<number, string>)[state] ??
++            'unstarted',
++        );
++      } catch {
++        /* Ignore non-player messages. */
++      }
++    };
++    window.addEventListener('message', handle);
++    return () => window.removeEventListener('message', handle);
++  }, [onChangeState]);
+   const params = new URLSearchParams({
+     playsinline: '1',
++    enablejsapi: '1',
++    origin: typeof window === 'undefined' ? '' : window.location.origin,
+     autoplay: playing ? '1' : '0',
+     cc_lang_pref: captionLanguage,
+     cc_load_policy: preferCaptions ? '1' : '0',
+@@ -32,6 +54,15 @@ export function MboaYouTubePlayer({
+       ]}
+     >
+       {React.createElement('iframe', {
++        ref: frame,
++        onLoad: () => {
++          for (const payload of [
++            { event: 'listening' },
++            { event: 'command', func: 'addEventListener', args: ['onStateChange'] },
++          ]) {
++            frame.current?.contentWindow?.postMessage(JSON.stringify(payload), 'https://www.youtube.com');
++          }
++        },
+         src,
+         title,
+         width: '100%',
+diff --git a/artifacts/mobile/features/campus/ActivityNote.tsx b/artifacts/mobile/features/campus/ActivityNote.tsx
+new file mode 100644
+index 0000000..81bf6da
+--- /dev/null
++++ b/artifacts/mobile/features/campus/ActivityNote.tsx
+@@ -0,0 +1,109 @@
++import React, { useEffect, useState } from 'react';
++import { AppState, Text, View } from 'react-native';
++import { useIsFocused } from 'expo-router';
++import { useAuth } from '@/context/AuthContext';
++import { useLanguage } from '@/context/LanguageContext';
++import { getCampaigns, reportActivity } from './api';
++import { green, gold, s } from './ui';
++
++type Props = { kind: 'films' | 'culture'; id: string; playing?: boolean };
++
++export function ActivityNote({ kind, id, playing = true }: Props) {
++  const { token, user } = useAuth();
++  const focused = useIsFocused();
++  const [active, setActive] = useState(AppState.currentState === 'active');
++  useEffect(() => {
++    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
++    return () => sub.remove();
++  }, []);
++  if (!token || !user || !focused || !active || !playing) return null;
++  return <Tracker key={JSON.stringify([user.id, kind, id])} token={token} kind={kind} id={id} />;
++}
++
++function Tracker({ kind, id, token }: Props & { token: string }) {
++  const fr = useLanguage().currentLanguage === 'fr';
++  const [notes, setNotes] = useState<Record<string, { text: string; done: boolean }>>({});
++  useEffect(() => {
++    let stopped = false;
++    const timers = new Set<ReturnType<typeof setTimeout>>();
++    function later(action: () => void, ms: number) {
++      const timer = setTimeout(() => {
++        timers.delete(timer);
++        if (!stopped) action();
++      }, ms);
++      timers.add(timer);
++    }
++    function show(slug: string, text: string, done = false) {
++      if (!stopped) setNotes((prev) => ({ ...prev, [slug]: { text, done } }));
++    }
++    async function start() {
++      let campaigns;
++      try {
++        campaigns = await getCampaigns(token);
++      } catch {
++        if (!stopped) later(() => void start(), 15000);
++        return;
++      }
++      if (stopped) return;
++      for (const c of campaigns) {
++        const p = c.progress;
++        if (!p?.enabled || p.complete) continue;
++        if (kind === 'films' ? p.watchSeconds >= p.watchRequired : p.cultureCount >= p.cultureRequired)
++          continue;
++        const slug = c.campaign;
++        const prefix = campaigns.length > 1 ? c.title + ' · ' : 'Campus · ';
++        const tick = async (receipt?: string) => {
++          if (stopped) return;
++          try {
++            const result = await reportActivity(token, slug, kind, id, receipt);
++            if (stopped) return;
++            const { progress, done, value } = result;
++            const message =
++              kind === 'films'
++                ? done
++                  ? fr
++                    ? 'Visionnage validé'
++                    : 'Viewing complete'
++                  : `${value} / ${progress.watchRequired} s`
++                : done
++                  ? fr
++                    ? `Fiche comptée · ${progress.cultureCount}/${progress.cultureRequired}`
++                    : `Article counted · ${progress.cultureCount}/${progress.cultureRequired}`
++                  : fr
++                    ? `Gardez cette fiche ouverte ${progress.cardSeconds} s`
++                    : `Keep this article open for ${progress.cardSeconds} s`;
++            show(slug, prefix + message, done);
++            if (!done && result.receipt) {
++              const next = result.receipt;
++              later(() => void tick(next), kind === 'culture' ? progress.cardSeconds * 1000 + 150 : 5000);
++            }
++          } catch {
++            show(
++              slug,
++              prefix +
++                (fr
++                  ? 'Suivi interrompu. Rouvrez le contenu pour réessayer.'
++                  : 'Tracking interrupted. Reopen this content to retry.'),
++            );
++          }
++        };
++        void tick();
++      }
++    }
++    void start();
++    return () => {
++      stopped = true;
++      timers.forEach((timer) => clearTimeout(timer));
++    };
++  }, [token, kind, id, fr]);
++  if (!Object.keys(notes).length) return null;
++  return (
++    <View style={{ padding: 12, backgroundColor: '#201D27', borderRadius: 12, marginVertical: 8 }}>
++      {Object.entries(notes).map(([slug, n]) => (
++        <Text key={slug} accessibilityLiveRegion="polite" style={[s.body, { color: n.done ? green : gold }]}>
++          {n.text}
++        </Text>
++      ))}
++    </View>
++  );
++}
+diff --git a/artifacts/mobile/features/campus/CampusHome.tsx b/artifacts/mobile/features/campus/CampusHome.tsx
+index 41df616..8cd954c 100644
+--- a/artifacts/mobile/features/campus/CampusHome.tsx
++++ b/artifacts/mobile/features/campus/CampusHome.tsx
+@@ -20,6 +20,7 @@ import {
+   startQuiz,
+ } from './api';
+ import { Button, Warning, gold, green, localDate, muted, price, s, violet, white } from './ui';
++import { Exploration } from './Exploration';
+ import ServerQuiz from './ServerQuiz';
+ 
+ function Hero({ fr }: { fr: boolean }) {
+@@ -191,6 +192,8 @@ function Course({
+   const [ticket, setTicket] = useState<{ value: Coupon; offer: Offer } | null>(null);
+   const locked = useRef(false);
+   const quiz = campaign.quiz;
++  const progress = campaign.progress;
++  const exploring = progress && !progress.complete;
+   const passed = quiz.state === 'passed';
+   const waiting = quiz.state === 'cooldown';
+   const resume = quiz.state === 'in_progress';
+@@ -239,6 +242,16 @@ function Course({
+           {localDate(campaign.endsAt, fr)}
+         </Text>
+       )}
++      {progress && (progress.watchRequired > 0 || progress.cultureRequired > 0) && (
++        <Exploration
++          token={token}
++          slug={campaign.campaign}
++          progress={progress}
++          fr={fr}
++          refresh={refresh}
++          expired={expired}
++        />
++      )}
+       <View style={s.card}>
+         <View style={s.row}>
+           <Feather name={passed ? 'check-circle' : 'book-open'} color={passed ? green : violet} size={22} />
+@@ -250,13 +263,17 @@ function Course({
+           )}
+         </View>
+         <Text style={s.body}>
+-          {passed
++          {passed && exploring
+             ? fr
+-              ? 'Choisissez votre formule ci-dessous.'
+-              : 'Select your package below.'
+-            : (fr ? '5 questions sur le Cameroun • Objectif ' : '5 questions on Cameroon • Target ') +
+-              quiz.passMark +
+-              '/5'}
++              ? 'Note enregistrée. Terminez votre exploration.'
++              : 'Score saved. Finish exploring.'
++            : passed
++              ? fr
++                ? 'Choisissez votre formule ci-dessous.'
++                : 'Select your package below.'
++              : (fr ? '5 questions sur le Cameroun • Objectif ' : '5 questions on Cameroon • Target ') +
++                quiz.passMark +
++                '/5'}
+         </Text>
+         {waiting && quiz.retryAt && (
+           <Text style={s.body}>
+@@ -327,9 +344,13 @@ function Course({
+                     ? fr
+                       ? 'Tous les codes ont été attribués.'
+                       : 'No more codes available.'
+-                    : fr
+-                      ? 'Coupon accessible après réussite du quiz.'
+-                      : 'Pass the quiz to unlock this coupon.'}
++                    : exploring
++                      ? fr
++                        ? 'Terminez l’exploration et réussissez le quiz.'
++                        : 'Finish exploring and pass the quiz.'
++                      : fr
++                        ? 'Coupon accessible après réussite du quiz.'
++                        : 'Pass the quiz to unlock this coupon.'}
+                 </Text>
+               </View>
+             )}
+@@ -412,7 +433,7 @@ function Dashboard({ token, fr, refresh }: { token: string | null; fr: boolean;
+         </Text>
+         <Text style={s.body}>
+           {fr
+-            ? 'Connectez-vous pour voir les offres, passer le quiz culturel et retrouver votre code sur ce compte.'
++            ? 'Connectez-vous pour découvrir les missions, passer le quiz et retrouver votre code sur ce compte.'
+             : 'Sign in to see offers, take the culture quiz and retrieve your code on this account.'}
+         </Text>
+         <Button label={fr ? 'Se connecter' : 'Sign in'} icon="user" onPress={signIn} />
+diff --git a/artifacts/mobile/features/campus/Exploration.tsx b/artifacts/mobile/features/campus/Exploration.tsx
+new file mode 100644
+index 0000000..ab28fb3
+--- /dev/null
++++ b/artifacts/mobile/features/campus/Exploration.tsx
+@@ -0,0 +1,159 @@
++import React, { useState } from 'react';
++import { Text, View } from 'react-native';
++import { useRouter } from 'expo-router';
++import { ApiError } from '@/services/v2-api';
++import { failure, type Progress, setTracking } from './api';
++import { Button, gold, green, s, Warning } from './ui';
++
++function Goal({
++  label,
++  value,
++  target,
++  unit,
++}: {
++  label: string;
++  value: number;
++  target: number;
++  unit: string;
++}) {
++  if (!target) return null;
++  const color = value >= target ? green : gold;
++  return (
++    <View style={{ gap: 7 }}>
++      <View style={s.row}>
++        <Text style={[s.body, { flex: 1, color: '#FAF7F3' }]}>{label}</Text>
++        <Text style={[s.label, { color }]}>
++          {Math.min(value, target)} / {target}
++          {unit}
++        </Text>
++      </View>
++      <View style={{ height: 6, borderRadius: 4, overflow: 'hidden', backgroundColor: '#363241' }}>
++        <View
++          style={{
++            height: 6,
++            backgroundColor: color,
++            width: (Math.min(1, value / target) * 100 + '%') as `${number}%`,
++          }}
++        />
++      </View>
++    </View>
++  );
++}
++
++export function Exploration({
++  slug,
++  progress: p,
++  token,
++  fr,
++  refresh,
++  expired,
++}: {
++  slug: string;
++  progress: Progress;
++  token: string;
++  fr: boolean;
++  refresh: () => void;
++  expired: () => void;
++}) {
++  const router = useRouter();
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState('');
++  async function toggle() {
++    if (busy) return;
++    setBusy(true);
++    setError('');
++    try {
++      await setTracking(token, slug, !p.enabled);
++      refresh();
++    } catch (e) {
++      if (e instanceof ApiError && e.status === 401) expired();
++      else setError(failure(e, fr));
++    } finally {
++      setBusy(false);
++    }
++  }
++  return (
++    <View style={s.card}>
++      <Text style={[s.title, p.complete && { color: green }]}>
++        {p.complete
++          ? fr
++            ? 'Exploration terminée'
++            : 'Exploration complete'
++          : fr
++            ? 'Mon exploration'
++            : 'My exploration'}
++      </Text>
++      <Goal
++        label={fr ? 'Film ou court-métrage' : 'Film or short'}
++        value={p.watchSeconds}
++        target={p.watchRequired}
++        unit=" s"
++      />
++      <Goal
++        label={fr ? 'Fiches Culture' : 'Culture articles'}
++        value={p.cultureCount}
++        target={p.cultureRequired}
++        unit=""
++      />
++      {!p.complete && (
++        <>
++          {p.watchRequired > p.watchSeconds && (
++            <Text style={s.body}>
++              {fr
++                ? 'Regardez le même titre dans le lecteur de l’application. Les bandes-annonces et les épisodes sont exclus.'
++                : 'Watch one title in the app player. Trailers and episodes do not count.'}
++            </Text>
++          )}
++          {p.cultureRequired > p.cultureCount && (
++            <Text style={s.body}>
++              {fr
++                ? `Ouvrez des fiches différentes dans Culture pendant au moins ${p.cardSeconds} s chacune. Attendez la confirmation.`
++                : `Read different articles in Culture for at least ${p.cardSeconds} s each. Wait for confirmation.`}
++            </Text>
++          )}
++          {!p.enabled && (
++            <Text style={s.small}>
++              {fr
++                ? 'En activant le suivi, vous autorisez Campus à enregistrer sur votre compte les identifiants des contenus consultés et le temps de lecture utile à ces objectifs. Vous pouvez suspendre le suivi ici.'
++                : 'Enable tracking to save content IDs and qualifying playback time to your account. You can pause tracking here.'}
++            </Text>
++          )}
++          {p.enabled && p.watchSeconds < p.watchRequired && (
++            <Button
++              disabled={busy}
++              label={fr ? 'Choisir un film' : 'Choose a film'}
++              onPress={() => router.navigate('/')}
++              icon="arrow-right"
++            />
++          )}
++          {p.enabled && p.cultureCount < p.cultureRequired && (
++            <Button
++              quiet
++              disabled={busy}
++              label={fr ? 'Explorer la culture' : 'Explore culture'}
++              onPress={() => router.navigate('/culture')}
++              icon="book-open"
++            />
++          )}
++        </>
++      )}
++      {(p.enabled || !p.complete) && (
++        <Button
++          label={
++            p.enabled
++              ? fr
++                ? 'Suspendre le suivi'
++                : 'Pause tracking'
++              : fr
++                ? 'Activer le suivi'
++                : 'Enable tracking'
++          }
++          quiet={p.enabled}
++          busy={busy}
++          onPress={() => void toggle()}
++        />
++      )}
++      {!!error && <Warning message={error} />}
++    </View>
++  );
++}
+diff --git a/artifacts/mobile/features/campus/ServerQuiz.tsx b/artifacts/mobile/features/campus/ServerQuiz.tsx
+index 74b7733..d192c87 100644
+--- a/artifacts/mobile/features/campus/ServerQuiz.tsx
++++ b/artifacts/mobile/features/campus/ServerQuiz.tsx
+@@ -92,28 +92,36 @@ export default function ServerQuiz({
+                       : 'Keep practising!'}
+                 </Text>
+                 <Text style={[s.body, { textAlign: 'center' }]}>
+-                  {passed
++                  {passed && campaign.progress && !campaign.progress.complete
+                     ? fr
+-                      ? 'Consultez les offres pour choisir votre formule.'
+-                      : 'Check the offers to select your package.'
+-                    : result.quiz.retryAt
+-                      ? (fr ? 'Nouvelle tentative à partir du ' : 'Try again from ') +
+-                        localDate(result.quiz.retryAt, fr)
+-                      : fr
+-                        ? 'Vous pouvez refaire le quiz dès maintenant.'
+-                        : 'You can try the quiz again now.'}
++                      ? 'Votre score est enregistré. Il reste l’exploration à terminer.'
++                      : 'Score saved. Finish exploring to unlock your coupon.'
++                    : passed
++                      ? fr
++                        ? 'Consultez les offres pour choisir votre formule.'
++                        : 'Check the offers to select your package.'
++                      : result.quiz.retryAt
++                        ? (fr ? 'Nouvelle tentative à partir du ' : 'Try again from ') +
++                          localDate(result.quiz.retryAt, fr)
++                        : fr
++                          ? 'Vous pouvez refaire le quiz dès maintenant.'
++                          : 'You can try the quiz again now.'}
+                 </Text>
+               </View>
+               <Button
+                 onPress={dismiss}
+                 label={
+-                  passed
++                  passed && campaign.progress && !campaign.progress.complete
+                     ? fr
+-                      ? 'Voir les offres'
+-                      : 'View offers'
+-                    : fr
+-                      ? 'Retour au Campus'
+-                      : 'Back to Campus'
++                      ? 'Continuer mon exploration'
++                      : 'Continue exploring'
++                    : passed
++                      ? fr
++                        ? 'Voir les offres'
++                        : 'View offers'
++                      : fr
++                        ? 'Retour au Campus'
++                        : 'Back to Campus'
+                 }
+                 icon="arrow-right"
+               />
+diff --git a/artifacts/mobile/features/campus/api.ts b/artifacts/mobile/features/campus/api.ts
+index ce71a68..0f975f4 100644
+--- a/artifacts/mobile/features/campus/api.ts
++++ b/artifacts/mobile/features/campus/api.ts
+@@ -17,12 +17,42 @@ const offer = z.object({
+   standardXaf: z.number().int().positive(),
+   discountedXaf: z.number().int().positive(),
+ });
++const count = z.number().int().nonnegative();
++const progress = z.object({
++  enabled: z.boolean(),
++  complete: z.boolean(),
++  watchSeconds: count,
++  watchRequired: count,
++  cultureCount: count,
++  cultureRequired: count,
++  cardSeconds: z.number().int().positive(),
++});
++const activity = z.object({
++  progress,
++  done: z.boolean(),
++  receipt: z.string().uuid().nullable(),
++  value: count,
++});
++export type Progress = z.infer<typeof progress>;
++export async function setTracking(token: string, campaign: string, enabled: boolean) {
++  return progress.parse(await request('campus/tracking/', 'POST', { campaign, enabled }, token));
++}
++export async function reportActivity(
++  token: string,
++  campaign: string,
++  kind: 'culture' | 'films',
++  id: string,
++  receipt?: string,
++) {
++  return activity.parse(await request('campus/activity/', 'POST', { campaign, kind, id, receipt }, token));
++}
+ const campaign = z.object({
+   campaign: z.string().min(1),
+   title: z.string().min(1),
+   demo: z.boolean(),
+   endsAt: date.nullable(),
+   quiz,
++  progress: progress.optional(),
+   offers: z.array(offer).min(1),
+ });
+ const status = z.object({ campaigns: z.array(campaign) });

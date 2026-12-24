@@ -581,7 +581,7 @@ const styles =
     },
 
     searchTint: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
 
       backgroundColor:
         'rgba(15,15,15,0.63)',

@@ -1,0 +1,189 @@
+[
+  {
+    "file": "artifacts/mobile/app/(tabs)/explore.tsx",
+    "original": "46197d94098651bab3874b3edb7114b2fca7505684a8f67a77ff5b1603e89451",
+    "fixed": "9417ea30861833270596a7a40914a60f04a7ec7d377b2261b423582e4230e6ef",
+    "edits": [
+      [
+        583,
+        1,
+        [
+          "      ...StyleSheet.absoluteFill,"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/app/(tabs)/index.tsx",
+    "original": "f96a381b1c180cc26b7e05f276ee6abba197715dffaa826a69970e7d483a5ced",
+    "fixed": "9829c81aff248eb8988455a28eb7eadf29d7226b1441c522573cd734fca1cde5",
+    "edits": [
+      [
+        827,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ],
+      [
+        665,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ],
+      [
+        129,
+        5,
+        [
+          "      <StatusBar barStyle=\"light-content\" />"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/app/ai.tsx",
+    "original": "e197a0db30539ac17e8b0e40b8062a11a2c063a50309b74a92af282c46780de1",
+    "fixed": "9617877f9899403b83af91ee0c6cfb41988c753d85692753bbb69556341698cb",
+    "edits": [
+      [
+        438,
+        1,
+        [
+          "  composerTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,8,8,0.75)' },"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/app/food.tsx",
+    "original": "e5ce7db0c841fbcf5bef9d0ff614451c94609e0c8be69f73c5c93c634029bd0a",
+    "fixed": "ec8a78413fdba615b0558d53531b4e57895895748d85f83923765d06384d6e67",
+    "edits": [
+      [
+        541,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/app/movie/[id].tsx",
+    "original": "2c1e6d6b5fe3d994e3e9ac37c1e50f0d4c4fb86a0cc386363401df335fa9f55f",
+    "fixed": "120ff4baf89474af140909db5bfa28f25b02789b6cf69c46935caf26176a2693",
+    "edits": [
+      [
+        1415,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ],
+      [
+        1141,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ],
+      [
+        227,
+        5,
+        [
+          "      <StatusBar barStyle=\"light-content\" />"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/components/AuthField.tsx",
+    "original": "9bc29d34a9e3e72328df6d9b487ce84861cfc695f3cf1db11eedb1c0171a0d98",
+    "fixed": "ee0cba05acb5f47b8521efa9e4b9c42fe9c98e14a4005e001637c4b344c60730",
+    "edits": [
+      [
+        139,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/components/HeroBanner.tsx",
+    "original": "bb5fc405f6043d22da2937a473476024b1acc54e6f4ae44189921ff194af2605",
+    "fixed": "fb014e636c67ebbd1cb09f443eac21c70941b0a8f4ba86b823ba5dae276f242a",
+    "edits": [
+      [
+        512,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/components/NkapFloatingButton.tsx",
+    "original": "abc7e593eea075501d5129eb76f72f896469dc15c309fa55eed7c902102e4d31",
+    "fixed": "cc083903e05a66c889a9d73babeeb05e3d302e7c83420def187bc80002181c62",
+    "edits": [
+      [
+        70,
+        1,
+        [
+          "    ...StyleSheet.absoluteFill,"
+        ]
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/tsconfig.json",
+    "original": "4c2e77fdd25057665649732a404916e55d5119a96493994bf9bee628b169ee67",
+    "fixed": "17e920151edb14e72be583b93cfce90aab7e24c7cebe1b82d9f66e3f99cb5570",
+    "edits": [
+      [
+        3,
+        1,
+        []
+      ]
+    ]
+  },
+  {
+    "file": "artifacts/mobile/types/index.ts",
+    "original": "bf1f571dce60072f343c46a46403a85c455294e88da3341da66ea0c9531001f8",
+    "fixed": "18668a4cd05d079070531ed2a0d3cfee012a7e636e09eb67056b19b2c55012f1",
+    "edits": [
+      [
+        166,
+        1,
+        [
+          "  image: CatalogImage;"
+        ]
+      ],
+      [
+        149,
+        1,
+        [
+          "  image: CatalogImage;"
+        ]
+      ],
+      [
+        126,
+        1,
+        [
+          "  image: CatalogImage;"
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          "type CatalogImage = number | { uri: string };"
+        ]
+      ]
+    ]
+  }
+]

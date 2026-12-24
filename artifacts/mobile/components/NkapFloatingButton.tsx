@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   tint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(20,15,7,0.68)',
   },
   spark: {

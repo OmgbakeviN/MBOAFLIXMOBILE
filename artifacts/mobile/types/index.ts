@@ -1,4 +1,4 @@
-import type { ImageSourcePropType } from 'react-native';
+type CatalogImage = number | { uri: string };
 
 export type LocalizedText = {
   fr: string;
@@ -124,7 +124,7 @@ export interface CultureItem {
   region?: LocalizedText;
   color: string;
   icon: string;
-  image: ImageSourcePropType;
+  image: CatalogImage;
   imageAttribution: ImageAttribution;
   sources: ContentSource[];
 }
@@ -147,7 +147,7 @@ export interface FoodItem {
     | 'drink';
   ingredients: LocalizedText;
   color: string;
-  image: ImageSourcePropType;
+  image: CatalogImage;
   imageAttribution: ImageAttribution;
   sources: ContentSource[];
 }
@@ -164,7 +164,7 @@ export interface EditorialDocumentary {
     | 'cinema'
     | 'heritage';
   region?: LocalizedText;
-  image: ImageSourcePropType;
+  image: CatalogImage;
   imageAttribution: ImageAttribution;
   sources: ContentSource[];
   youtube?: YouTubeSource;

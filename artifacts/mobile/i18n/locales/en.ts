@@ -183,7 +183,7 @@ export const en = {
     loginDescription:
       'Sign in before opening movie details, building your watchlist, and accessing member features.',
     prototypeNotice:
-      'Prototype authentication: only your name/email session is stored locally. Your password is never saved.',
+      'When you sign in, your profile, saved items and Campus progress are synced with the MBOA FLIX server.',
     email: 'Email',
     emailPlaceholder: 'you@example.com',
     password: 'Password',
@@ -360,7 +360,11 @@ export const en = {
     pause: 'Pause',
     openYouTube: 'Open in YouTube',
     playbackError: 'The embedded player could not start this video.',
-    playbackErrorHint: 'The video may block embedded playback or YouTube may require a different client context. You can still open the authorized source on YouTube.',
+    playbackErrorHint: 'Try again or open this video in YouTube.',
+    embedBlocked: 'The channel does not allow embedded playback. Open this video in YouTube.',
+    videoMissing: 'This video is private or unavailable. Try another title.',
+    clientError: 'YouTube could not identify the app. Report this code to the MBOA FLIX team.',
+    networkError: 'Could not load YouTube. Check your connection and try again.',
     unavailable: 'Video unavailable',
     unavailableText: 'No authorized YouTube video is attached to this content yet.',
     contentNotFound: 'This MBOA FLIX catalogue item could not be found.',

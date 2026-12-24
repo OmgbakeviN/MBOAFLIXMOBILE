@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
 
   tint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(20,20,20,0.62)',
   },
 

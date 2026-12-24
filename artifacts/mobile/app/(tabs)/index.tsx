@@ -127,11 +127,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -663,7 +659,7 @@ const styles = StyleSheet.create({
   },
 
   glassIconTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
 
     backgroundColor:
       'rgba(255,255,255,0.045)',
@@ -825,7 +821,7 @@ const styles = StyleSheet.create({
   },
 
   heritageTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
 
     backgroundColor:
       'rgba(15,15,15,0.64)',

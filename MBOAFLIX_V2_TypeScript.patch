@@ -1,0 +1,197 @@
+diff --git a/artifacts/mobile/app/(tabs)/explore.tsx b/artifacts/mobile/app/(tabs)/explore.tsx
+index 8760b77..215d11a 100644
+--- a/artifacts/mobile/app/(tabs)/explore.tsx
++++ b/artifacts/mobile/app/(tabs)/explore.tsx
+@@ -581,7 +581,7 @@ const styles =
+     },
+ 
+     searchTint: {
+-      ...StyleSheet.absoluteFillObject,
++      ...StyleSheet.absoluteFill,
+ 
+       backgroundColor:
+         'rgba(15,15,15,0.63)',
+diff --git a/artifacts/mobile/app/(tabs)/index.tsx b/artifacts/mobile/app/(tabs)/index.tsx
+index a8c09ce..699aa37 100644
+--- a/artifacts/mobile/app/(tabs)/index.tsx
++++ b/artifacts/mobile/app/(tabs)/index.tsx
+@@ -127,11 +127,7 @@ export default function HomeScreen() {
+ 
+   return (
+     <View style={styles.root}>
+-      <StatusBar
+-        barStyle="light-content"
+-        backgroundColor="transparent"
+-        translucent
+-      />
++      <StatusBar barStyle="light-content" />
+ 
+       <ScrollView
+         showsVerticalScrollIndicator={false}
+@@ -663,7 +659,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   glassIconTint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+ 
+     backgroundColor:
+       'rgba(255,255,255,0.045)',
+@@ -825,7 +821,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   heritageTint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+ 
+     backgroundColor:
+       'rgba(15,15,15,0.64)',
+diff --git a/artifacts/mobile/app/ai.tsx b/artifacts/mobile/app/ai.tsx
+index 863f494..81af33b 100644
+--- a/artifacts/mobile/app/ai.tsx
++++ b/artifacts/mobile/app/ai.tsx
+@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
+   suggestionText: { flex: 1, color: 'rgba(255,255,255,0.67)', fontSize: 11, lineHeight: 16 },
+   suggestionArrow: { color: 'rgba(255,255,255,0.30)', fontSize: 22 },
+   composerWrapper: { overflow: 'hidden', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)' },
+-  composerTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(8,8,8,0.75)' },
++  composerTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,8,8,0.75)' },
+   composer: { minHeight: 76, flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
+   input: { flex: 1, minHeight: 50, maxHeight: 120, borderRadius: 19, color: '#FFF', fontSize: 13, lineHeight: 19, paddingHorizontal: 15, paddingTop: 14, paddingBottom: 12, backgroundColor: 'rgba(255,255,255,0.045)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)' },
+   sendButton: { width: 50, height: 50, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.gold },
+diff --git a/artifacts/mobile/app/food.tsx b/artifacts/mobile/app/food.tsx
+index 791e658..e655b9e 100644
+--- a/artifacts/mobile/app/food.tsx
++++ b/artifacts/mobile/app/food.tsx
+@@ -539,7 +539,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   foodOverlay: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+     backgroundColor: 'rgba(0,0,0,0.20)',
+   },
+ 
+diff --git a/artifacts/mobile/app/movie/[id].tsx b/artifacts/mobile/app/movie/[id].tsx
+index dff1b9b..029710a 100644
+--- a/artifacts/mobile/app/movie/[id].tsx
++++ b/artifacts/mobile/app/movie/[id].tsx
+@@ -225,11 +225,7 @@ function MovieDetailContent({movie,movies: MOVIES}:{movie:Movie;movies:Movie[]})
+ 
+   return (
+     <View style={styles.root}>
+-      <StatusBar
+-        barStyle="light-content"
+-        backgroundColor="transparent"
+-        translucent
+-      />
++      <StatusBar barStyle="light-content" />
+ 
+       <ScrollView
+         showsVerticalScrollIndicator={false}
+@@ -1139,7 +1135,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   glassButtonTint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+ 
+     backgroundColor:
+       'rgba(15,15,15,0.45)',
+@@ -1413,7 +1409,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   infoCardTint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+ 
+     backgroundColor:
+       'rgba(15,15,15,0.65)',
+diff --git a/artifacts/mobile/components/AuthField.tsx b/artifacts/mobile/components/AuthField.tsx
+index 7d227d9..a7ad6ec 100644
+--- a/artifacts/mobile/components/AuthField.tsx
++++ b/artifacts/mobile/components/AuthField.tsx
+@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   tint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+     backgroundColor: 'rgba(20,20,20,0.62)',
+   },
+ 
+diff --git a/artifacts/mobile/components/HeroBanner.tsx b/artifacts/mobile/components/HeroBanner.tsx
+index 6174fa3..73e5890 100644
+--- a/artifacts/mobile/components/HeroBanner.tsx
++++ b/artifacts/mobile/components/HeroBanner.tsx
+@@ -510,7 +510,7 @@ const styles = StyleSheet.create({
+   },
+ 
+   glassTint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+     backgroundColor:
+       'rgba(8,8,8,0.58)',
+   },
+diff --git a/artifacts/mobile/components/NkapFloatingButton.tsx b/artifacts/mobile/components/NkapFloatingButton.tsx
+index 93df3a5..f5a688a 100644
+--- a/artifacts/mobile/components/NkapFloatingButton.tsx
++++ b/artifacts/mobile/components/NkapFloatingButton.tsx
+@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
+     elevation: 12,
+   },
+   tint: {
+-    ...StyleSheet.absoluteFillObject,
++    ...StyleSheet.absoluteFill,
+     backgroundColor: 'rgba(20,15,7,0.68)',
+   },
+   spark: {
+diff --git a/artifacts/mobile/tsconfig.json b/artifacts/mobile/tsconfig.json
+index fc0a924..fa5cf46 100644
+--- a/artifacts/mobile/tsconfig.json
++++ b/artifacts/mobile/tsconfig.json
+@@ -1,7 +1,6 @@
+ {
+   "extends": "expo/tsconfig.base",
+   "compilerOptions": {
+-    "baseUrl": ".",
+     "strict": true,
+     "paths": {
+       "@/*": [
+diff --git a/artifacts/mobile/types/index.ts b/artifacts/mobile/types/index.ts
+index cc99db5..c016976 100644
+--- a/artifacts/mobile/types/index.ts
++++ b/artifacts/mobile/types/index.ts
+@@ -1,4 +1,4 @@
+-import type { ImageSourcePropType } from 'react-native';
++type CatalogImage = number | { uri: string };
+ 
+ export type LocalizedText = {
+   fr: string;
+@@ -124,7 +124,7 @@ export interface CultureItem {
+   region?: LocalizedText;
+   color: string;
+   icon: string;
+-  image: ImageSourcePropType;
++  image: CatalogImage;
+   imageAttribution: ImageAttribution;
+   sources: ContentSource[];
+ }
+@@ -147,7 +147,7 @@ export interface FoodItem {
+     | 'drink';
+   ingredients: LocalizedText;
+   color: string;
+-  image: ImageSourcePropType;
++  image: CatalogImage;
+   imageAttribution: ImageAttribution;
+   sources: ContentSource[];
+ }
+@@ -164,7 +164,7 @@ export interface EditorialDocumentary {
+     | 'cinema'
+     | 'heritage';
+   region?: LocalizedText;
+-  image: ImageSourcePropType;
++  image: CatalogImage;
+   imageAttribution: ImageAttribution;
+   sources: ContentSource[];
+   youtube?: YouTubeSource;

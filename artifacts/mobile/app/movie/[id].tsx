@@ -225,11 +225,7 @@ function MovieDetailContent({movie,movies: MOVIES}:{movie:Movie;movies:Movie[]})
 
   return (
     <View style={styles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1139,7 +1135,7 @@ const styles = StyleSheet.create({
   },
 
   glassButtonTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
 
     backgroundColor:
       'rgba(15,15,15,0.45)',
@@ -1413,7 +1409,7 @@ const styles = StyleSheet.create({
   },
 
   infoCardTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
 
     backgroundColor:
       'rgba(15,15,15,0.65)',

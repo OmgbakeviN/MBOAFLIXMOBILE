@@ -183,7 +183,7 @@ export const fr = {
     loginDescription:
       'Connectez-vous avant d’ouvrir les détails d’un film, de créer votre liste et d’accéder aux fonctionnalités membres.',
     prototypeNotice:
-      'Authentification prototype : seuls votre nom et votre e-mail de session sont stockés localement. Votre mot de passe n’est jamais enregistré.',
+      'Une fois connecté, votre profil, vos favoris et votre progression Campus sont synchronisés avec le serveur MBOA FLIX.',
     email: 'E-mail',
     emailPlaceholder: 'vous@exemple.com',
     password: 'Mot de passe',
@@ -360,7 +360,11 @@ export const fr = {
     pause: 'Pause',
     openYouTube: 'Ouvrir dans YouTube',
     playbackError: 'Le lecteur intégré n’a pas pu démarrer cette vidéo.',
-    playbackErrorHint: 'La vidéo peut bloquer la lecture intégrée ou YouTube peut demander un autre contexte client. Vous pouvez toujours ouvrir la source autorisée sur YouTube.',
+    playbackErrorHint: 'Réessayez ou ouvrez la vidéo dans YouTube.',
+    embedBlocked: 'La chaîne ne permet pas la lecture dans une application externe. Ouvrez la vidéo dans YouTube.',
+    videoMissing: 'La vidéo est privée ou indisponible. Essayez un autre titre.',
+    clientError: 'YouTube n’a pas pu identifier l’application. Signalez ce code à l’équipe MBOA FLIX.',
+    networkError: 'Impossible de charger YouTube. Vérifiez votre connexion et réessayez.',
     unavailable: 'Vidéo indisponible',
     unavailableText: 'Aucune vidéo YouTube autorisée n’est encore associée à ce contenu.',
     contentNotFound: 'Ce contenu du catalogue MBOA FLIX est introuvable.',

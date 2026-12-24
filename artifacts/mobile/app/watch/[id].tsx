@@ -1,3 +1,4 @@
+import { ActivityNote } from '@/features/campus/ActivityNote';
 import { useAuth } from '@/context/AuthContext';
 import { Redirect } from 'expo-router';
 import { useCatalog } from '@/hooks/useCatalog';
@@ -42,7 +43,7 @@ export default function WatchScreen() {
   const params=useLocalSearchParams<{id?:string;source?:string}>();
   if(!isReady)return null;
   if(!isAuthenticated)return <Redirect href={{pathname:'/login',params:{redirect:'/watch/'+encodeURIComponent(params.id??'')+(params.source==='trailer'?'?source=trailer':'')}}}/>;
-  return <WatchContent/>;
+  return <WatchContent key={JSON.stringify([params.id, params.source])} />;
 }
 function WatchContent() {
   const { MOVIES } = useCatalog();
@@ -93,9 +94,11 @@ function WatchContent() {
       : movie.youtube
     : undefined;
 
+  const [playingId, setPlayingId] = useState<string | null>(null);
   const [playing, setPlaying] =
     useState(autoplayVideos);
 
+  const [attempt, setAttempt] = useState(0);
   const [playerError, setPlayerError] =
     useState<string | null>(null);
 
@@ -118,7 +121,7 @@ function WatchContent() {
     980
   );
   const playerHeight =
-    playerWidth * (9 / 16);
+    Math.max(200, playerWidth * (9 / 16));
 
   const nextEpisode = useMemo(() => {
     if (
@@ -189,6 +192,23 @@ function WatchContent() {
             movie.episodeNumber,
         })
       : undefined;
+
+  const errorHint = (() => {
+    switch (playerError) {
+      case '101':
+      case '150':
+        return t('player.embedBlocked');
+      case '100':
+        return t('player.videoMissing');
+      case '153':
+        return t('player.clientError');
+      case 'network':
+      case 'timeout':
+        return t('player.networkError');
+      default:
+        return t('player.playbackErrorHint');
+    }
+  })();
 
   const openYouTube = () => {
     Haptics.selectionAsync();
@@ -274,6 +294,7 @@ function WatchContent() {
       >
         <View style={styles.playerShell}>
           <MboaYouTubePlayer
+            key={[youtubeSource.videoId, attempt, currentLanguage, preferCaptions].join(':')}
             videoId={youtubeSource.videoId}
             width={playerWidth}
             height={playerHeight}
@@ -282,6 +303,7 @@ function WatchContent() {
             preferCaptions={preferCaptions}
             title={movie.title}
             onChangeState={(state) => {
+              setPlayingId(state === 'playing' ? youtubeSource.videoId : null);
               if (state === 'playing') {
                 setPlaying(true);
                 setPlayerError(null);
@@ -295,11 +317,16 @@ function WatchContent() {
               }
             }}
             onError={(error) => {
+              setPlayingId(null);
               setPlayerError(error);
               setPlaying(false);
             }}
           />
         </View>
+
+        {!isTrailer && (movie.contentType === 'short' || movie.contentType === 'movie') && (
+          <ActivityNote kind="films" id={movie.id} playing={playingId === youtubeSource.videoId} />
+        )}
 
         {playerError && (
           <View style={styles.errorCard}>
@@ -313,8 +340,21 @@ function WatchContent() {
                 {t('player.playbackError')}
               </Text>
               <Text style={styles.errorText}>
-                {t('player.playbackErrorHint')}
+                {errorHint}
+                {/^[0-9]+$/.test(playerError) ? ` (YouTube · ${playerError})` : ''}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setPlayingId(null);
+                  setPlayerError(null);
+                  setPlaying(autoplayVideos);
+                  setAttempt((previous) => previous + 1);
+                }}
+                style={{ paddingVertical: 12, alignSelf: 'flex-start' }}
+              >
+                <Text style={styles.secondaryButtonText}>{t('common.retry')}</Text>
+              </Pressable>
             </View>
           </View>
         )}
@@ -646,10 +686,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   errorText: {
-    color: 'rgba(255,255,255,0.45)',
-    fontSize: 9.5,
-    lineHeight: 14,
-    marginTop: 3,
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 5,
   },
   info: {
     paddingHorizontal: 18,

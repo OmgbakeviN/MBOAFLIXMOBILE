@@ -20,7 +20,7 @@ export default function PrivacyPolicyScreen() {
         </Text>
 
         <Text style={styles.updated}>
-          Dernière mise à jour : 17 août 2026
+          Dernière mise à jour : 23 décembre 2026
         </Text>
 
         <Section title="1. Introduction">
@@ -31,11 +31,15 @@ export default function PrivacyPolicyScreen() {
         </Section>
 
         <Section title="2. Informations de profil">
-          Dans la version actuelle de MBOA FLIX, certaines informations
-          comme le nom et l'adresse e-mail peuvent être saisies afin de
-          personnaliser l'expérience utilisateur. Ces informations sont
-          actuellement conservées localement sur l'appareil et ne sont
-          pas utilisées à des fins publicitaires.
+          Si vous créez un compte, votre nom, votre adresse e-mail et les données synchronisées
+          sont enregistrés sur le serveur MBOA FLIX. Campus y conserve vos résultats de quiz et
+          vos attributions de coupons.
+          {'\n\n'}
+          Si vous activez le suivi Campus, les identifiants des fiches Culture et des films
+          concernés et les durées validées servent à calculer votre progression. Le suivi peut
+          être suspendu dans Campus. Vos acquis restent enregistrés. Vous pouvez consulter ces
+          données ou supprimer votre compte dans Mes données. Un code déjà attribué reste
+          indisponible après suppression du compte, sans lien avec votre identité.
         </Section>
 
         <Section title="3. Préférences de l'application">

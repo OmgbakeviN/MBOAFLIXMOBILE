@@ -1,0 +1,1325 @@
+diff --git a/artifacts/mobile/app/(tabs)/campus.tsx b/artifacts/mobile/app/(tabs)/campus.tsx
+index d4671e5..9dfbceb 100644
+--- a/artifacts/mobile/app/(tabs)/campus.tsx
++++ b/artifacts/mobile/app/(tabs)/campus.tsx
+@@ -1 +1 @@
+-export { default } from '@/features/campus/CampusScreen';
++export { default } from '@/features/campus/CampusHome';
+diff --git a/artifacts/mobile/app/campus-practice.tsx b/artifacts/mobile/app/campus-practice.tsx
+new file mode 100644
+index 0000000..74a42c3
+--- /dev/null
++++ b/artifacts/mobile/app/campus-practice.tsx
+@@ -0,0 +1,10 @@
++import React from 'react';
++import { useRouter } from 'expo-router';
++import PracticeScreen from '@/features/campus/CampusScreen';
++
++export default function CampusPractice() {
++  const router = useRouter();
++  return (
++    <PracticeScreen exitPractice={() => (router.canGoBack() ? router.back() : router.replace('/campus'))} />
++  );
++}
+diff --git a/artifacts/mobile/components/MboaYouTubePlayer.tsx b/artifacts/mobile/components/MboaYouTubePlayer.tsx
+index 6f3a1f8..2d798f8 100644
+--- a/artifacts/mobile/components/MboaYouTubePlayer.tsx
++++ b/artifacts/mobile/components/MboaYouTubePlayer.tsx
+@@ -3,7 +3,6 @@ import React, {
+ } from 'react';
+ 
+ import {
+-  Platform,
+   StyleSheet,
+   View,
+ } from 'react-native';
+@@ -35,7 +34,6 @@ export function MboaYouTubePlayer({
+   preferCaptions,
+   onChangeState,
+   onError,
+-  title = 'MBOA FLIX YouTube player',
+ }: MboaYouTubePlayerProps) {
+   const playerParams = useMemo(
+     () => ({
+@@ -51,52 +49,6 @@ export function MboaYouTubePlayer({
+     ]
+   );
+ 
+-  if (Platform.OS === 'web') {
+-    const params = new URLSearchParams({
+-      playsinline: '1',
+-      autoplay: playing ? '1' : '0',
+-      cc_lang_pref:
+-        captionLanguage,
+-      cc_load_policy:
+-        preferCaptions ? '1' : '0',
+-    });
+-
+-    const src =
+-      `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
+-
+-    return (
+-      <View
+-        style={[
+-          styles.container,
+-          {
+-            width,
+-            height,
+-          },
+-        ]}
+-      >
+-        {React.createElement(
+-          'iframe',
+-          {
+-            src,
+-            title,
+-            width: '100%',
+-            height: '100%',
+-            frameBorder: 0,
+-            allow:
+-              'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+-            allowFullScreen: true,
+-            style: {
+-              border: 0,
+-              display: 'block',
+-              width: '100%',
+-              height: '100%',
+-            },
+-          }
+-        )}
+-      </View>
+-    );
+-  }
+-
+   return (
+     <View
+       style={[
+diff --git a/artifacts/mobile/components/MboaYouTubePlayer.web.tsx b/artifacts/mobile/components/MboaYouTubePlayer.web.tsx
+new file mode 100644
+index 0000000..3705536
+--- /dev/null
++++ b/artifacts/mobile/components/MboaYouTubePlayer.web.tsx
+@@ -0,0 +1,59 @@
++import React from 'react';
++import { StyleSheet, View } from 'react-native';
++import type { MboaYouTubePlayerProps } from './MboaYouTubePlayer';
++
++// Keep the native player and its WebView out of the browser bundle.
++export function MboaYouTubePlayer({
++  videoId,
++  width,
++  height,
++  playing,
++  captionLanguage,
++  preferCaptions,
++  title = 'MBOA FLIX YouTube player',
++}: MboaYouTubePlayerProps) {
++  const params = new URLSearchParams({
++    playsinline: '1',
++    autoplay: playing ? '1' : '0',
++    cc_lang_pref: captionLanguage,
++    cc_load_policy: preferCaptions ? '1' : '0',
++  });
++
++  const src = `https://www.youtube.com/embed/${videoId}?${params.toString()}`;
++
++  return (
++    <View
++      style={[
++        styles.container,
++        {
++          width,
++          height,
++        },
++      ]}
++    >
++      {React.createElement('iframe', {
++        src,
++        title,
++        width: '100%',
++        height: '100%',
++        frameBorder: 0,
++        allow:
++          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
++        allowFullScreen: true,
++        style: {
++          border: 0,
++          display: 'block',
++          width: '100%',
++          height: '100%',
++        },
++      })}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  container: {
++    overflow: 'hidden',
++    backgroundColor: '#000000',
++  },
++});
+diff --git a/artifacts/mobile/features/campus/CampusHome.tsx b/artifacts/mobile/features/campus/CampusHome.tsx
+new file mode 100644
+index 0000000..41df616
+--- /dev/null
++++ b/artifacts/mobile/features/campus/CampusHome.tsx
+@@ -0,0 +1,550 @@
++import React, { useCallback, useRef, useState } from 'react';
++import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
++import { useFocusEffect, useRouter } from 'expo-router';
++import * as WebBrowser from 'expo-web-browser';
++import { LinearGradient } from 'expo-linear-gradient';
++import Feather from '@/components/FeatherCompat';
++import { useAuth } from '@/context/AuthContext';
++import { useLanguage } from '@/context/LanguageContext';
++import { ApiError } from '@/services/v2-api';
++import {
++  type Attempt,
++  type Campaign,
++  type Coupon,
++  type Offer,
++  claim,
++  failure,
++  getCampaigns,
++  registrationLink,
++  startQuiz,
++} from './api';
++import { Button, Warning, gold, green, localDate, muted, price, s, violet, white } from './ui';
++import ServerQuiz from './ServerQuiz';
++
++function Hero({ fr }: { fr: boolean }) {
++  return (
++    <LinearGradient
++      colors={['#49205B', '#261431', '#1B1127']}
++      start={{ x: 0, y: 0 }}
++      end={{ x: 1, y: 1 }}
++      style={styles.hero}
++    >
++      <View style={styles.orbit} />
++      <View style={[styles.orbit, { right: -110, top: -110 }]} />
++      <View style={s.row}>
++        <Image
++          source={require('@/assets/images/nazli-campus-logo.png')}
++          resizeMode="contain"
++          style={styles.logo}
++        />
++        <Text style={[s.label, { flex: 1, textAlign: 'right', color: gold }]}>
++          {fr ? 'CAMEROUN' : 'CAMEROON'}
++        </Text>
++      </View>
++      <Text style={[s.heading, { fontSize: 25 }]}>Mboa Roots &amp; Code</Text>
++      <Text style={[s.body, { color: '#E7DCEF' }]}>
++        {fr
++          ? 'En 12 semaines, créez une application et développez un projet autour de l’artisanat camerounais avec l’IA.'
++          : 'Build an app and develop a business idea around Cameroonian crafts using AI over 12 weeks.'}
++      </Text>
++      <Text style={[s.label, { letterSpacing: 0.6 }]}>
++        AI TECH COGNOSCENTIA / {fr ? 'COHORTE 2' : 'COHORT 2'}
++      </Text>
++    </LinearGradient>
++  );
++}
++
++function Ticket({
++  value,
++  offer,
++  fr,
++  close,
++}: {
++  value: Coupon;
++  offer: Offer;
++  fr: boolean;
++  close: () => void;
++}) {
++  const [copied, setCopied] = useState(false);
++  const [error, setError] = useState('');
++  const link = registrationLink(value);
++  async function copy() {
++    setError('');
++    try {
++      const clipboard = await import('expo-clipboard');
++      const ok = await clipboard.setStringAsync(value.code, {
++        android: { isSensitive: true },
++        ios: { localOnly: true },
++      });
++      if (!ok) throw new Error();
++      setCopied(true);
++    } catch {
++      setError(fr ? 'Appuyez longuement sur le code pour le copier.' : 'Press and hold the code to copy it.');
++    }
++  }
++  async function register() {
++    if (!link) return;
++    try {
++      await WebBrowser.openBrowserAsync(link);
++    } catch {
++      setError(fr ? 'Impossible d’ouvrir le site de Nazli.' : 'Unable to open the Nazli website.');
++    }
++  }
++  return (
++    <Modal visible animationType="slide" onRequestClose={close}>
++      <SafeAreaView style={s.safe}>
++        <ScrollView contentContainerStyle={s.content}>
++          <View style={s.row}>
++            <Text style={[s.heading, { flex: 1 }]}>{fr ? 'Mon coupon' : 'My coupon'}</Text>
++            <Pressable
++              accessibilityRole="button"
++              accessibilityLabel={fr ? 'Fermer' : 'Close'}
++              onPress={close}
++              style={s.icon}
++            >
++              <Feather name="x" size={20} color={white} />
++            </Pressable>
++          </View>
++          <LinearGradient colors={['#391849', '#1E1428']} style={styles.ticket}>
++            <Feather name="award" size={38} color={gold} />
++            <Text style={[s.label, { color: gold }]}>
++              {value.demo ? (fr ? 'COUPON DE TEST' : 'TEST COUPON') : 'NAZLI TECH SCHOOL'}
++            </Text>
++            <Text style={s.title}>{packageName(offer, fr)}</Text>
++            <Text style={s.heading}>{price(offer.discountedXaf)}</Text>
++            <Text style={s.body}>
++              {fr ? 'Économie de ' : 'Save '}
++              {price(offer.standardXaf - offer.discountedXaf)}
++            </Text>
++            <View style={styles.divider} />
++            <Text selectable style={styles.code}>
++              {value.code}
++            </Text>
++            <Text style={s.small}>
++              {fr ? 'Attribué le ' : 'Issued '}
++              {localDate(value.claimedAt, fr)}
++            </Text>
++          </LinearGradient>
++          <Button
++            label={copied ? (fr ? 'Code copié' : 'Code copied') : fr ? 'Copier le code' : 'Copy code'}
++            onPress={copy}
++            icon={copied ? 'check' : 'credit-card'}
++          />
++          {value.demo ? (
++            <Text style={s.body}>
++              {fr
++                ? 'Ce code de test ne donne aucune réduction réelle. Aucune inscription ni aucun paiement ne sera transmis.'
++                : 'Test code only. No actual discount, registration or payment.'}
++            </Text>
++          ) : link ? (
++            <>
++              <Text style={s.body}>
++                {fr
++                  ? 'Saisissez le code sur le site de Nazli Tech School au moment du paiement. L’école confirme le tarif et votre inscription.'
++                  : 'Enter the code at checkout on the Nazli Tech School website. The school confirms your price and enrollment.'}
++              </Text>
++              <Button
++                quiet
++                icon="arrow-up-right"
++                label={fr ? 'S’inscrire chez Nazli' : 'Register with Nazli'}
++                onPress={register}
++              />
++            </>
++          ) : (
++            <Warning
++              message={
++                fr
++                  ? 'Lien d’inscription indisponible. Contactez Nazli Tech School.'
++                  : 'Registration link unavailable. Contact Nazli Tech School.'
++              }
++            />
++          )}
++          {!!error && <Warning message={error} />}
++          <Button quiet label={fr ? 'Retour au Campus' : 'Back to Campus'} onPress={close} />
++        </ScrollView>
++      </SafeAreaView>
++    </Modal>
++  );
++}
++
++function packageName(offer: Offer, fr: boolean) {
++  return offer.package === 'student' ? (fr ? 'Étudiant' : 'Student') : fr ? 'Établissement' : 'Institution';
++}
++
++function Course({
++  campaign,
++  fr,
++  token,
++  refresh,
++  expired,
++}: {
++  campaign: Campaign;
++  fr: boolean;
++  token: string;
++  refresh: () => void;
++  expired: () => void;
++}) {
++  const [busy, setBusy] = useState('');
++  const [error, setError] = useState('');
++  const [attempt, setAttempt] = useState<Attempt | null>(null);
++  const [ticket, setTicket] = useState<{ value: Coupon; offer: Offer } | null>(null);
++  const locked = useRef(false);
++  const quiz = campaign.quiz;
++  const passed = quiz.state === 'passed';
++  const waiting = quiz.state === 'cooldown';
++  const resume = quiz.state === 'in_progress';
++  async function perform(offer?: Offer) {
++    if (locked.current) return;
++    locked.current = true;
++    setBusy(offer?.package ?? 'quiz');
++    setError('');
++    try {
++      if (offer) setTicket({ value: await claim(token, campaign, offer), offer });
++      else setAttempt(await startQuiz(token, campaign.campaign));
++    } catch (e) {
++      if (e instanceof ApiError && e.status === 401) {
++        expired();
++        return;
++      }
++      setError(failure(e, fr));
++    } finally {
++      locked.current = false;
++      setBusy('');
++    }
++  }
++  const blocked = Boolean(busy);
++  return (
++    <View style={s.section}>
++      <View style={s.row}>
++        <Text style={[s.title, { flex: 1 }]}>
++          {campaign.title === 'Mboa Roots and Code'
++            ? fr
++              ? 'Votre progression'
++              : 'Your progress'
++            : campaign.title}
++        </Text>
++        {campaign.demo && <Text style={styles.pill}>{fr ? 'DÉMO' : 'DEMO'}</Text>}
++      </View>
++      {campaign.demo && (
++        <Text style={s.small}>
++          {fr
++            ? 'Environnement de test • Les codes sont fictifs.'
++            : 'Test environment • Codes have no cash value.'}
++        </Text>
++      )}
++      {campaign.endsAt && (
++        <Text style={s.small}>
++          {fr ? 'Fin de l’offre • ' : 'Offer ends • '}
++          {localDate(campaign.endsAt, fr)}
++        </Text>
++      )}
++      <View style={s.card}>
++        <View style={s.row}>
++          <Feather name={passed ? 'check-circle' : 'book-open'} color={passed ? green : violet} size={22} />
++          <Text style={[s.title, { flex: 1 }]}>
++            {passed ? (fr ? 'Quiz réussi' : 'Quiz passed') : fr ? 'Quiz culturel' : 'Culture quiz'}
++          </Text>
++          {quiz.score !== null && (
++            <Text style={[s.title, { color: passed ? green : gold }]}>{quiz.score}/5</Text>
++          )}
++        </View>
++        <Text style={s.body}>
++          {passed
++            ? fr
++              ? 'Choisissez votre formule ci-dessous.'
++              : 'Select your package below.'
++            : (fr ? '5 questions sur le Cameroun • Objectif ' : '5 questions on Cameroon • Target ') +
++              quiz.passMark +
++              '/5'}
++        </Text>
++        {waiting && quiz.retryAt && (
++          <Text style={s.body}>
++            {fr ? 'Nouvel essai à partir du ' : 'Retry from '}
++            {localDate(quiz.retryAt, fr)}
++          </Text>
++        )}
++        {!passed &&
++          (waiting ? (
++            <Button quiet icon="refresh-cw" label={fr ? 'Actualiser' : 'Refresh'} onPress={refresh} />
++          ) : (
++            <Button
++              label={
++                resume ? (fr ? 'Reprendre le quiz' : 'Resume quiz') : fr ? 'Commencer le quiz' : 'Start quiz'
++              }
++              onPress={() => void perform()}
++              icon="arrow-right"
++              busy={busy === 'quiz'}
++              disabled={blocked && busy !== 'quiz'}
++            />
++          ))}
++      </View>
++      <Text style={s.label}>{fr ? 'FORMULES ET TARIFS' : 'PACKAGES AND PRICING'}</Text>
++      {campaign.offers.map((o) => {
++        const claimed = o.state === 'claimed',
++          sold = o.state === 'sold_out',
++          unlocked = o.state === 'available' || claimed;
++        const discount = (100 * (o.standardXaf - o.discountedXaf)) / o.standardXaf;
++        return (
++          <View style={s.card} key={o.package}>
++            <View style={s.row}>
++              <Text style={[s.title, { flex: 1 }]}>{packageName(o, fr)}</Text>
++              {discount > 0 && Number.isInteger(discount) && <Text style={styles.saving}>−{discount}%</Text>}
++            </View>
++            {o.package === 'institution' && (
++              <Text style={s.small}>{fr ? 'Jusqu’à 30 apprenants' : 'Up to 30 learners'}</Text>
++            )}
++            <View style={[s.row, { flexWrap: 'wrap' }]}>
++              <Text style={styles.price}>{price(o.discountedXaf)}</Text>
++              <Text style={[s.small, { textDecorationLine: 'line-through' }]}>{price(o.standardXaf)}</Text>
++            </View>
++            {unlocked ? (
++              <Button
++                icon={claimed ? 'eye' : 'award'}
++                quiet={claimed}
++                onPress={() => void perform(o)}
++                busy={busy === o.package}
++                disabled={blocked && busy !== o.package}
++                label={
++                  claimed
++                    ? fr
++                      ? 'Revoir mon coupon'
++                      : 'View my coupon'
++                    : campaign.demo
++                      ? fr
++                        ? 'Obtenir un code test'
++                        : 'Get test code'
++                      : fr
++                        ? 'Obtenir mon coupon'
++                        : 'Get my coupon'
++                }
++              />
++            ) : (
++              <View style={s.row}>
++                <Feather name={sold ? 'alert-circle' : 'lock'} color={muted} size={14} />
++                <Text style={[s.small, { flex: 1 }]}>
++                  {sold
++                    ? fr
++                      ? 'Tous les codes ont été attribués.'
++                      : 'No more codes available.'
++                    : fr
++                      ? 'Coupon accessible après réussite du quiz.'
++                      : 'Pass the quiz to unlock this coupon.'}
++                </Text>
++              </View>
++            )}
++          </View>
++        );
++      })}
++      {!!error && (
++        <View style={s.section}>
++          <Warning message={error} />
++          <Button quiet label={fr ? 'Actualiser' : 'Refresh'} onPress={refresh} />
++        </View>
++      )}
++      {attempt && (
++        <ServerQuiz
++          token={token}
++          campaign={campaign}
++          attempt={attempt}
++          fr={fr}
++          expired={expired}
++          close={() => {
++            setAttempt(null);
++            refresh();
++          }}
++        />
++      )}
++      {ticket && (
++        <Ticket
++          {...ticket}
++          fr={fr}
++          close={() => {
++            setTicket(null);
++            refresh();
++          }}
++        />
++      )}
++    </View>
++  );
++}
++
++function Dashboard({ token, fr, refresh }: { token: string | null; fr: boolean; refresh: () => void }) {
++  const router = useRouter();
++  const [courses, setCourses] = useState<Campaign[] | null>(null);
++  const [error, setError] = useState('');
++  const [needsLogin, setNeedsLogin] = useState(false);
++  useFocusEffect(
++    useCallback(() => {
++      let active = true;
++      setCourses(null);
++      setError('');
++      setNeedsLogin(false);
++      if (token)
++        getCampaigns(token)
++          .then((list) => {
++            if (active) setCourses(list);
++          })
++          .catch((e) => {
++            if (!active) return;
++            if (e instanceof ApiError && e.status === 401) setNeedsLogin(true);
++            else setError(failure(e, fr));
++          });
++      return () => {
++        active = false;
++        setCourses(null);
++      };
++    }, [token, fr]),
++  );
++  const signIn = () => router.push({ pathname: '/login', params: { redirect: '/campus' } });
++  const signUp = () => router.push({ pathname: '/register', params: { redirect: '/campus' } });
++  if (!token || needsLogin)
++    return (
++      <View style={s.card}>
++        <Text style={s.title}>
++          {needsLogin
++            ? fr
++              ? 'Session expirée'
++              : 'Session expired'
++            : fr
++              ? 'Débloquez votre coupon'
++              : 'Unlock your coupon'}
++        </Text>
++        <Text style={s.body}>
++          {fr
++            ? 'Connectez-vous pour voir les offres, passer le quiz culturel et retrouver votre code sur ce compte.'
++            : 'Sign in to see offers, take the culture quiz and retrieve your code on this account.'}
++        </Text>
++        <Button label={fr ? 'Se connecter' : 'Sign in'} icon="user" onPress={signIn} />
++        {!needsLogin && (
++          <Button quiet label={fr ? 'Créer un compte' : 'Create an account'} onPress={signUp} />
++        )}
++      </View>
++    );
++  if (error)
++    return (
++      <View style={s.card}>
++        <Warning message={error} />
++        <Button label={fr ? 'Réessayer' : 'Try again'} onPress={refresh} />
++      </View>
++    );
++  if (courses === null) return <ActivityIndicator size="large" color={gold} style={{ margin: 24 }} />;
++  return (
++    <View style={{ gap: 18 }}>
++      {courses.length === 0 && (
++        <Text style={s.body}>
++          {fr ? 'Aucune campagne ouverte pour le moment.' : 'There are no open campaigns right now.'}
++        </Text>
++      )}
++      {courses.map((course) => (
++        <Course
++          key={course.campaign}
++          token={token}
++          campaign={course}
++          fr={fr}
++          refresh={refresh}
++          expired={() => setNeedsLogin(true)}
++        />
++      ))}
++      <Button
++        quiet
++        icon="refresh-cw"
++        label={fr ? 'Actualiser les offres' : 'Refresh offers'}
++        onPress={refresh}
++      />
++    </View>
++  );
++}
++
++export default function CampusHome() {
++  const [revision, reload] = useState(0);
++  const refresh = () => reload((n) => n + 1);
++  const { user, token, isReady } = useAuth();
++  const { currentLanguage } = useLanguage();
++  const fr = currentLanguage === 'fr';
++  const insets = useSafeAreaInsets();
++  const router = useRouter();
++  return (
++    <SafeAreaView style={s.safe} edges={['top']}>
++      <ScrollView
++        showsVerticalScrollIndicator={false}
++        contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 160 }]}
++      >
++        <Text accessibilityRole="header" style={s.heading}>
++          Mboa Campus
++        </Text>
++        <Hero fr={fr} />
++        {isReady ? (
++          <Dashboard key={JSON.stringify([user?.id, revision])} refresh={refresh} token={token} fr={fr} />
++        ) : (
++          <ActivityIndicator color={gold} />
++        )}
++        <View style={[s.section, { borderTopWidth: 1, borderColor: '#302B35', paddingTop: 16 }]}>
++          <Text style={s.title}>{fr ? 'Espace d’entraînement' : 'Practice area'}</Text>
++          <Text style={s.body}>
++            {fr
++              ? 'Découvrez les quatre missions en simulation. Les résultats de cet espace ne débloquent aucun coupon.'
++              : 'Try the four simulated missions. Practice results cannot unlock a coupon.'}
++          </Text>
++          <Button
++            quiet
++            icon="book-open"
++            label={fr ? 'Explorer les missions' : 'Explore the missions'}
++            onPress={() => router.push('/campus-practice' as never)}
++          />
++        </View>
++      </ScrollView>
++    </SafeAreaView>
++  );
++}
++const styles = StyleSheet.create({
++  hero: {
++    gap: 10,
++    borderRadius: 24,
++    padding: 18,
++    overflow: 'hidden',
++    borderWidth: 1,
++    borderColor: '#664078',
++  },
++  orbit: {
++    width: 216,
++    height: 216,
++    borderRadius: 108,
++    borderWidth: 1,
++    borderColor: '#DAAE5940',
++    position: 'absolute',
++    right: -81,
++    top: -80,
++  },
++  logo: { width: 99, height: 56, borderRadius: 8 },
++  pill: {
++    fontWeight: '800',
++    color: gold,
++    backgroundColor: '#352B19',
++    fontSize: 11,
++    letterSpacing: 0.7,
++    paddingHorizontal: 10,
++    paddingVertical: 6,
++    borderRadius: 8,
++  },
++  saving: {
++    color: green,
++    backgroundColor: '#15352D',
++    borderRadius: 8,
++    fontSize: 13,
++    fontWeight: '800',
++    paddingVertical: 5,
++    paddingHorizontal: 10,
++  },
++  price: { color: gold, fontWeight: '800', fontSize: 21 },
++  ticket: {
++    gap: 13,
++    padding: 22,
++    borderRadius: 26,
++    alignItems: 'center',
++    borderWidth: 1,
++    borderColor: '#6D4980',
++  },
++  code: { fontWeight: '800', fontSize: 21, letterSpacing: 1.1, textAlign: 'center', color: gold },
++  divider: { width: '100%', height: 1, backgroundColor: '#896E9F', marginVertical: 5 },
++});
+diff --git a/artifacts/mobile/features/campus/CampusScreen.tsx b/artifacts/mobile/features/campus/CampusScreen.tsx
+index 32ef668..e5c5eec 100644
+--- a/artifacts/mobile/features/campus/CampusScreen.tsx
++++ b/artifacts/mobile/features/campus/CampusScreen.tsx
+@@ -103,13 +103,13 @@ function ApplicationSheet({ c, close }: {c:Copy;close:()=>void}) {
+     <Text style={s.muted}>{c.appFooter}</Text>
+   </Sheet>;
+ }
+-export default function CampusScreen() {
++export default function CampusScreen({exitPractice}:{exitPractice:()=>void}) {
+   const {user,isReady}=useAuth(); const {currentLanguage:lang}=useLanguage();
+   const scope=user?.email?.trim().toLowerCase() || 'guest';
+   if(!isReady) return <V2PreviewScreen title={COPY[lang].title} subtitle={COPY[lang].subtitle}><ActivityIndicator color={GOLD}/></V2PreviewScreen>;
+-  return <CampusContent key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
++  return <CampusContent exitPractice={exitPractice} key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
+ }
+-function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;lang:Lang}) {
++function CampusContent({scope,hasProfile,lang,exitPractice}:{exitPractice:()=>void;scope:string;hasProfile:boolean;lang:Lang}) {
+   const c=COPY[lang];const router=useRouter();const key=STORE+scope; const storage=useAccountStorage('campus',key);
+   const [loaded,setLoaded]=useState(false);const [result,setResult]=useState<QuizResult|null>(null);
+   const [demo,setDemo]=useState(false);const [demoSteps,setDemoSteps]=useState([false,false,false,false]);
+@@ -133,7 +133,8 @@ function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;
+     {title:c.profile,note:hasProfile?`${c.profileNote}\n${c.localProfile}`:c.profileNote,icon:'user' as const,action:c.openProfile,onPress:()=>router.push(hasProfile?'/(tabs)/profile':'/register')},
+   ];
+   const courseRoutes=['/explore','/film-trails','/food'] as const;
+-  return <V2PreviewScreen title={c.title} subtitle={c.subtitle}>
++  return <V2PreviewScreen title={lang==='fr'?'Entraînement':'Practice'} subtitle={c.subtitle}>
++    <Button secondary icon="arrow-left" label={lang==='fr'?'Retour au Campus':'Back to Campus'} onPress={exitPractice}/>
+     <View style={s.logoPanel}><Image source={require('@/assets/images/nazli-campus-logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nazli Tech School"/></View>
+     <View style={s.hero}>
+       <LinearGradient colors={['#35133F','#120815']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+diff --git a/artifacts/mobile/features/campus/ServerQuiz.tsx b/artifacts/mobile/features/campus/ServerQuiz.tsx
+new file mode 100644
+index 0000000..74b7733
+--- /dev/null
++++ b/artifacts/mobile/features/campus/ServerQuiz.tsx
+@@ -0,0 +1,236 @@
++import React, { useRef, useState } from 'react';
++import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++import Feather from '@/components/FeatherCompat';
++import { ApiError } from '@/services/v2-api';
++import { type Answers, type Attempt, type Campaign, type Result, failure, finishQuiz } from './api';
++import { Button, Warning, gold, green, localDate, s, violet, white } from './ui';
++
++export default function ServerQuiz({
++  token,
++  campaign,
++  attempt,
++  fr,
++  close,
++  expired,
++}: {
++  token: string;
++  campaign: Campaign;
++  attempt: Attempt;
++  fr: boolean;
++  close: () => void;
++  expired: () => void;
++}) {
++  const [i, setIndex] = useState(0);
++  const [answers, setAnswers] = useState<Answers>({});
++  const [result, setResult] = useState<Result | null>(null);
++  const [error, setError] = useState('');
++  const [busy, setBusy] = useState(false);
++  const [invalid, setInvalid] = useState(false);
++  const [review, setReview] = useState(false);
++  const lock = useRef(false);
++  const lang = fr ? 'fr' : 'en',
++    questions = attempt.questions,
++    q = questions[i],
++    last = i === questions.length - 1;
++  const passed = result?.quiz.state === 'passed';
++  function dismiss() {
++    if (!lock.current) close();
++  }
++  async function submit() {
++    if (lock.current || invalid || questions.some((x) => answers[x.id] === undefined)) return;
++    lock.current = true;
++    setBusy(true);
++    setError('');
++    try {
++      setResult(await finishQuiz(token, campaign.campaign, attempt.attemptId, answers));
++    } catch (e) {
++      if (e instanceof ApiError && e.status === 401) {
++        expired();
++        return;
++      }
++      if (e instanceof ApiError && [400, 403, 404, 409, 410].includes(e.status)) setInvalid(true);
++      setError(failure(e, fr));
++    } finally {
++      lock.current = false;
++      setBusy(false);
++    }
++  }
++  return (
++    <Modal visible animationType="slide" onRequestClose={dismiss}>
++      <SafeAreaView style={s.safe}>
++        <ScrollView key={result ? 'result' : q.id} contentContainerStyle={[s.content, { paddingBottom: 42 }]}>
++          <View style={s.row}>
++            <View style={{ flex: 1, gap: 3 }}>
++              <Text style={s.label}>{campaign.demo ? 'TEST  /  ' : ''}MBOA CAMPUS</Text>
++              <Text style={s.title}>{fr ? 'Quiz culturel' : 'Culture quiz'}</Text>
++            </View>
++            <Pressable
++              accessibilityLabel={fr ? 'Fermer' : 'Close'}
++              accessibilityRole="button"
++              disabled={busy}
++              onPress={dismiss}
++              style={s.icon}
++            >
++              <Feather name="x" color={white} size={21} />
++            </Pressable>
++          </View>
++          {result ? (
++            <View style={s.section}>
++              <View style={[s.card, { alignItems: 'center', paddingVertical: 26 }]}>
++                <Feather name={passed ? 'award' : 'book-open'} color={passed ? green : gold} size={38} />
++                <Text style={[s.heading, { fontSize: 46, color: passed ? green : gold }]}>
++                  {result.quiz.score}/5
++                </Text>
++                <Text style={s.title}>
++                  {passed
++                    ? fr
++                      ? 'Quiz réussi !'
++                      : 'Quiz passed!'
++                    : fr
++                      ? 'Encore un effort !'
++                      : 'Keep practising!'}
++                </Text>
++                <Text style={[s.body, { textAlign: 'center' }]}>
++                  {passed
++                    ? fr
++                      ? 'Consultez les offres pour choisir votre formule.'
++                      : 'Check the offers to select your package.'
++                    : result.quiz.retryAt
++                      ? (fr ? 'Nouvelle tentative à partir du ' : 'Try again from ') +
++                        localDate(result.quiz.retryAt, fr)
++                      : fr
++                        ? 'Vous pouvez refaire le quiz dès maintenant.'
++                        : 'You can try the quiz again now.'}
++                </Text>
++              </View>
++              <Button
++                onPress={dismiss}
++                label={
++                  passed
++                    ? fr
++                      ? 'Voir les offres'
++                      : 'View offers'
++                    : fr
++                      ? 'Retour au Campus'
++                      : 'Back to Campus'
++                }
++                icon="arrow-right"
++              />
++              <Button
++                quiet
++                label={
++                  review
++                    ? fr
++                      ? 'Masquer la correction'
++                      : 'Hide answers'
++                    : fr
++                      ? 'Voir la correction'
++                      : 'Review answers'
++                }
++                icon="book-open"
++                onPress={() => setReview((v) => !v)}
++              />
++              {review &&
++                questions.map((item, j) => {
++                  const correction = result.review.find((r) => r.id === item.id);
++                  if (!correction) return null;
++                  const ok = answers[item.id] === correction.correct;
++                  return (
++                    <View key={item.id} style={s.card}>
++                      <Text style={s.title}>
++                        {j + 1}. {item.prompt[lang]}
++                      </Text>
++                      {!ok && (
++                        <Text style={s.body}>
++                          {fr ? 'Votre choix • ' : 'Your choice • '}
++                          {item.choices[answers[item.id]][lang]}
++                        </Text>
++                      )}
++                      <Text style={[s.body, { color: green }]}>
++                        {'✓ '}
++                        {item.choices[correction.correct][lang]}
++                      </Text>
++                      <Text style={s.body}>{correction.explanation[lang]}</Text>
++                    </View>
++                  );
++                })}
++            </View>
++          ) : (
++            <>
++              <View style={s.row}>
++                {questions.map((item, j) => (
++                  <View
++                    key={item.id}
++                    style={{
++                      flex: 1,
++                      height: 5,
++                      borderRadius: 4,
++                      backgroundColor: j <= i ? gold : '#34303C',
++                    }}
++                  />
++                ))}
++              </View>
++              <Text style={s.label}>QUESTION {i + 1} / 5</Text>
++              <Text accessibilityRole="header" style={[s.heading, { fontSize: 24, lineHeight: 31 }]}>
++                {q.prompt[lang]}
++              </Text>
++              <View style={s.section}>
++                {q.choices.map((choice, j) => {
++                  const picked = answers[q.id] === j;
++                  return (
++                    <Pressable
++                      key={j}
++                      accessibilityRole="radio"
++                      accessibilityState={{ checked: picked }}
++                      disabled={busy || invalid}
++                      onPress={() => setAnswers((old) => ({ ...old, [q.id]: j }))}
++                      style={[s.card, s.row, picked && styles.active]}
++                    >
++                      <Text style={[s.label, { color: picked ? gold : violet }]}>{'ABCD'[j]}</Text>
++                      <Text style={[s.body, { flex: 1, color: white, fontSize: 16 }]}>{choice[lang]}</Text>
++                      {picked && <Feather name="check" color={gold} size={19} />}
++                    </Pressable>
++                  );
++                })}
++              </View>
++              {!!error && <Warning message={error} />}
++              {invalid ? (
++                <Button label={fr ? 'Retour au Campus' : 'Back to Campus'} onPress={dismiss} />
++              ) : (
++                <View style={s.row}>
++                  {i > 0 && (
++                    <View style={{ flex: 1 }}>
++                      <Button
++                        quiet
++                        disabled={busy}
++                        label={fr ? 'Précédent' : 'Back'}
++                        onPress={() => setIndex(i - 1)}
++                      />
++                    </View>
++                  )}
++                  <View style={{ flex: 1.2 }}>
++                    <Button
++                      label={last ? (fr ? 'Valider' : 'Submit') : fr ? 'Suivant' : 'Next'}
++                      busy={busy}
++                      disabled={answers[q.id] === undefined}
++                      onPress={() => (last ? void submit() : setIndex(i + 1))}
++                    />
++                  </View>
++                </View>
++              )}
++              <Text style={s.small}>
++                {fr ? 'Fin de la tentative • ' : 'Attempt ends • '}
++                {localDate(attempt.expiresAt, fr)}
++                {fr
++                  ? '\nSi vous fermez le quiz, les réponses non envoyées seront perdues.'
++                  : '\nClosing the quiz discards unsent answers.'}
++              </Text>
++            </>
++          )}
++        </ScrollView>
++      </SafeAreaView>
++    </Modal>
++  );
++}
++const styles = StyleSheet.create({ active: { backgroundColor: '#302619', borderColor: gold } });
+diff --git a/artifacts/mobile/features/campus/api.ts b/artifacts/mobile/features/campus/api.ts
+new file mode 100644
+index 0000000..ce71a68
+--- /dev/null
++++ b/artifacts/mobile/features/campus/api.ts
+@@ -0,0 +1,141 @@
++import { z } from 'zod';
++import { ApiError, request } from '@/services/v2-api';
++
++const date = z.string().refine((s) => Number.isFinite(Date.parse(s)));
++const pair = z.object({ fr: z.string(), en: z.string() });
++const pack = z.enum(['student', 'institution']);
++const quiz = z.object({
++  state: z.enum(['ready', 'in_progress', 'cooldown', 'passed']),
++  passMark: z.number().int().min(1).max(5),
++  score: z.number().int().min(0).max(5).nullable(),
++  retryAt: date.optional(),
++  expiresAt: date.optional(),
++});
++const offer = z.object({
++  package: pack,
++  state: z.enum(['locked', 'available', 'sold_out', 'claimed']),
++  standardXaf: z.number().int().positive(),
++  discountedXaf: z.number().int().positive(),
++});
++const campaign = z.object({
++  campaign: z.string().min(1),
++  title: z.string().min(1),
++  demo: z.boolean(),
++  endsAt: date.nullable(),
++  quiz,
++  offers: z.array(offer).min(1),
++});
++const status = z.object({ campaigns: z.array(campaign) });
++const challenge = z.object({
++  attemptId: z.string().uuid(),
++  expiresAt: date,
++  questions: z
++    .array(
++      z.object({
++        id: z.string(),
++        prompt: pair,
++        choices: z.array(pair).length(4),
++      }),
++    )
++    .length(5),
++});
++const result = z.object({
++  quiz,
++  review: z
++    .array(
++      z.object({
++        id: z.string(),
++        correct: z.number().int().min(0).max(3),
++        explanation: pair,
++      }),
++    )
++    .length(5),
++});
++const coupon = z.object({
++  campaign: z.string(),
++  package: pack,
++  demo: z.boolean(),
++  code: z.string().min(1).max(100),
++  claimedAt: date,
++  registrationUrl: z.string().nullable(),
++});
++export type Campaign = z.infer<typeof campaign>;
++export type Offer = z.infer<typeof offer>;
++export type Attempt = z.infer<typeof challenge>;
++export type Result = z.infer<typeof result>;
++export type Coupon = z.infer<typeof coupon>;
++export type Answers = Record<string, number>;
++
++export function registrationLink(value: Coupon): string | null {
++  if (value.demo || !value.registrationUrl || /^test-/i.test(value.code)) return null;
++  const url = value.registrationUrl;
++  if (/[\s\\]/.test(url) || !/^https:\/\/(www\.)?nazlitechschool\.org(?:[/?#]|$)/i.test(url)) return null;
++  return url;
++}
++
++export async function getCampaigns(token: string) {
++  return status.parse(await request('campus/status/', 'GET', undefined, token)).campaigns;
++}
++
++export async function startQuiz(token: string, slug: string) {
++  return challenge.parse(await request('campus/quiz/start/', 'POST', { campaign: slug }, token));
++}
++
++export async function finishQuiz(token: string, slug: string, attemptId: string, answers: Answers) {
++  return result.parse(
++    await request('campus/quiz/submit/', 'POST', { campaign: slug, attemptId, answers }, token),
++  );
++}
++
++export async function claim(token: string, current: Campaign, selected: Offer) {
++  const value = coupon.parse(
++    await request(
++      'campus/coupons/claim/',
++      'POST',
++      {
++        campaign: current.campaign,
++        package: selected.package,
++      },
++      token,
++    ),
++  );
++  if (
++    value.campaign !== current.campaign ||
++    value.package !== selected.package ||
++    value.demo !== current.demo
++  )
++    throw new Error('Unexpected coupon');
++  return value;
++}
++
++export function failure(e: unknown, fr: boolean) {
++  if (e instanceof ApiError) {
++    if (e.status === 401)
++      return fr ? 'Session expirée. Reconnectez-vous.' : 'Session expired. Please sign in again.';
++    if (e.status === 410)
++      return fr
++        ? 'Le temps est écoulé. Fermez le quiz pour recommencer.'
++        : 'Time is up. Close the quiz to start over.';
++    if (e.status === 404)
++      return fr
++        ? 'Parcours indisponible. Vérifiez le serveur V2 ou actualisez Campus.'
++        : 'Unavailable. Check the V2 server or refresh Campus.';
++    if (e.message === 'sold_out')
++      return fr ? 'Tous les codes de cette offre ont été attribués.' : 'No codes remain for this offer.';
++    if (e.status === 409 || e.status === 403)
++      return fr
++        ? 'Votre progression a changé. Actualisez Campus.'
++        : 'Your progress has changed. Refresh Campus.';
++    if (e.status === 429 || e.status === 503)
++      return fr ? 'Serveur occupé. Réessayez dans quelques instants.' : 'Server busy. Try again shortly.';
++    if (e.status === 400)
++      return fr ? 'Réponses non valides. Relancez le quiz.' : 'Invalid answers. Restart the quiz.';
++  }
++  if (e instanceof z.ZodError)
++    return fr
++      ? 'Réponse Campus incompatible. Vérifiez la version du serveur.'
++      : 'Incompatible Campus response. Check the server version.';
++  return fr
++    ? 'Impossible de joindre Campus. Vérifiez votre connexion et réessayez.'
++    : 'Campus is unreachable. Check your connection and try again.';
++}
+diff --git a/artifacts/mobile/features/campus/ui.tsx b/artifacts/mobile/features/campus/ui.tsx
+new file mode 100644
+index 0000000..ab3e032
+--- /dev/null
++++ b/artifacts/mobile/features/campus/ui.tsx
+@@ -0,0 +1,103 @@
++import React from 'react';
++import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
++import Feather, { type FeatherCompatName } from '@/components/FeatherCompat';
++
++export const gold = '#EBC673',
++  violet = '#D7AEFC',
++  green = '#7ADDB1',
++  white = '#FAF7F3',
++  muted = '#C0B9CA';
++export function Button({
++  label,
++  onPress,
++  icon,
++  quiet = false,
++  busy = false,
++  disabled = false,
++}: {
++  label: string;
++  onPress: () => void;
++  icon?: FeatherCompatName;
++  quiet?: boolean;
++  busy?: boolean;
++  disabled?: boolean;
++}) {
++  const ink = quiet ? white : '#1B1406';
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={label}
++      accessibilityState={{ disabled: busy || disabled, busy }}
++      disabled={busy || disabled}
++      onPress={onPress}
++      style={({ pressed }) => [s.button, quiet && s.quiet, { opacity: disabled ? 0.45 : pressed ? 0.76 : 1 }]}
++    >
++      {busy ? (
++        <ActivityIndicator size="small" color={ink} />
++      ) : icon ? (
++        <Feather name={icon} size={17} color={ink} />
++      ) : null}
++      <Text style={[s.buttonText, { color: ink }]}>{label}</Text>
++    </Pressable>
++  );
++}
++export function Warning({ message }: { message: string }) {
++  return (
++    <View style={s.row}>
++      <Feather name="alert-circle" color="#FFB3A6" size={18} />
++      <Text accessibilityLiveRegion="polite" style={[s.body, { flex: 1, color: '#FFB3A6' }]}>
++        {message}
++      </Text>
++    </View>
++  );
++}
++export function localDate(value: string, fr: boolean) {
++  return new Date(value).toLocaleString(fr ? 'fr-FR' : 'en-GB', {
++    day: 'numeric',
++    month: 'short',
++    hour: '2-digit',
++    minute: '2-digit',
++  });
++}
++export function price(x: number) {
++  return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA';
++}
++export const s = StyleSheet.create({
++  safe: { flex: 1, backgroundColor: '#0B0A0E' },
++  content: { padding: 18, gap: 18, width: '100%', maxWidth: 620, alignSelf: 'center' },
++  section: { gap: 12 },
++  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
++  card: {
++    gap: 12,
++    backgroundColor: '#19171F',
++    borderWidth: 1,
++    borderColor: '#322F3B',
++    borderRadius: 20,
++    padding: 16,
++  },
++  heading: { fontSize: 28, fontWeight: '800', color: white, letterSpacing: -0.7 },
++  title: { fontSize: 18, fontWeight: '700', lineHeight: 24, color: white },
++  body: { fontSize: 14, lineHeight: 21, color: muted },
++  small: { fontSize: 12, color: muted, lineHeight: 18 },
++  label: { fontSize: 11, lineHeight: 16, letterSpacing: 1.25, color: violet, fontWeight: '800' },
++  button: {
++    backgroundColor: gold,
++    borderRadius: 14,
++    minHeight: 48,
++    padding: 12,
++    flexDirection: 'row',
++    gap: 9,
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  quiet: { backgroundColor: '#25212F', borderWidth: 1, borderColor: '#44394F' },
++  buttonText: { fontWeight: '700', fontSize: 15, textAlign: 'center', flexShrink: 1 },
++  icon: {
++    width: 44,
++    height: 44,
++    borderRadius: 22,
++    alignItems: 'center',
++    justifyContent: 'center',
++    backgroundColor: '#201D27',
++  },
++});
+diff --git a/artifacts/mobile/i18n/locales/en.ts b/artifacts/mobile/i18n/locales/en.ts
+index c0d0921..9653716 100644
+--- a/artifacts/mobile/i18n/locales/en.ts
++++ b/artifacts/mobile/i18n/locales/en.ts
+@@ -183,7 +183,7 @@ export const en = {
+     loginDescription:
+       'Sign in before opening movie details, building your watchlist, and accessing member features.',
+     prototypeNotice:
+-      'Prototype authentication: only your name/email session is stored locally. Your password is never saved.',
++      'When you sign in, your profile, saved items and Campus progress are synced with the MBOA FLIX server.',
+     email: 'Email',
+     emailPlaceholder: 'you@example.com',
+     password: 'Password',
+diff --git a/artifacts/mobile/i18n/locales/fr.ts b/artifacts/mobile/i18n/locales/fr.ts
+index 4dd3115..8ace6ef 100644
+--- a/artifacts/mobile/i18n/locales/fr.ts
++++ b/artifacts/mobile/i18n/locales/fr.ts
+@@ -183,7 +183,7 @@ export const fr = {
+     loginDescription:
+       'Connectez-vous avant d’ouvrir les détails d’un film, de créer votre liste et d’accéder aux fonctionnalités membres.',
+     prototypeNotice:
+-      'Authentification prototype : seuls votre nom et votre e-mail de session sont stockés localement. Votre mot de passe n’est jamais enregistré.',
++      'Une fois connecté, votre profil, vos favoris et votre progression Campus sont synchronisés avec le serveur MBOA FLIX.',
+     email: 'E-mail',
+     emailPlaceholder: 'vous@exemple.com',
+     password: 'Mot de passe',
+diff --git a/artifacts/mobile/package.json b/artifacts/mobile/package.json
+index caec081..33e3781 100644
+--- a/artifacts/mobile/package.json
++++ b/artifacts/mobile/package.json
+@@ -61,6 +61,7 @@
+     "zod-validation-error": "^3.4.0"
+   },
+   "dependencies": {
++    "expo-clipboard": "~58.0.4",
+     "expo-localization": "~58.0.5",
+     "expo-secure-store": "~58.0.3",
+     "i18next": "^26.3.6",
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 8ba17e7..fb61c34 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -30,6 +30,9 @@ importers:
+ 
+   artifacts/mobile:
+     dependencies:
++      expo-clipboard:
++        specifier: ~58.0.4
++        version: 58.0.4(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+       expo-localization:
+         specifier: ~58.0.5
+         version: 58.0.5(expo@58.1.0)(react@19.3.0)
+@@ -1632,6 +1635,13 @@ packages:
+       react: '*'
+       react-native: '*'
+ 
++  expo-clipboard@58.0.4:
++    resolution: {integrity: sha512-b2eEJMwdWXLTrmrkg/otsmL2OV6s9D90tytSNBsY87UswrWf6JwxcB2OaWegyUWD9XnvtBVNeVK7lej0zZh+5A==}
++    peerDependencies:
++      expo: '*'
++      react: '*'
++      react-native: '*'
++
+   expo-constants@58.0.16:
+     resolution: {integrity: sha512-sVETnE1ktBMclc2Ve3qNrHhOCCio75a9JdghnJYGbqblmKfrrfE+lO9K4g9kNtmslIBLTK9Dyty6PbubkXs3Yw==}
+     peerDependencies:
+@@ -4744,6 +4754,12 @@ snapshots:
+       react: 19.3.0
+       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+ 
++  expo-clipboard@58.0.4(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
++    dependencies:
++      expo: 58.1.0(@babel/core@7.29.7(supports-color@8.1.1))(@expo/metro-runtime@58.0.17)(expo-router@58.0.33)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-webview@14.0.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.7(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
++      react: 19.3.0
++      react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
++
+   expo-constants@58.0.16(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
+     dependencies:
+       '@expo/env': 2.6.0(supports-color@8.1.1)

@@ -510,7 +510,7 @@ const styles = StyleSheet.create({
   },
 
   glassTint: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor:
       'rgba(8,8,8,0.58)',
   },

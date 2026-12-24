@@ -1,1 +1,1 @@
-export { default } from '@/features/campus/CampusScreen';
+export { default } from '@/features/campus/CampusHome';

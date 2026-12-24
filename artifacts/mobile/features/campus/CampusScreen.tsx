@@ -103,13 +103,13 @@ function ApplicationSheet({ c, close }: {c:Copy;close:()=>void}) {
     <Text style={s.muted}>{c.appFooter}</Text>
   </Sheet>;
 }
-export default function CampusScreen() {
+export default function CampusScreen({exitPractice}:{exitPractice:()=>void}) {
   const {user,isReady}=useAuth(); const {currentLanguage:lang}=useLanguage();
   const scope=user?.email?.trim().toLowerCase() || 'guest';
   if(!isReady) return <V2PreviewScreen title={COPY[lang].title} subtitle={COPY[lang].subtitle}><ActivityIndicator color={GOLD}/></V2PreviewScreen>;
-  return <CampusContent key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
+  return <CampusContent exitPractice={exitPractice} key={scope} scope={scope} hasProfile={!!user} lang={lang}/>;
 }
-function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;lang:Lang}) {
+function CampusContent({scope,hasProfile,lang,exitPractice}:{exitPractice:()=>void;scope:string;hasProfile:boolean;lang:Lang}) {
   const c=COPY[lang];const router=useRouter();const key=STORE+scope; const storage=useAccountStorage('campus',key);
   const [loaded,setLoaded]=useState(false);const [result,setResult]=useState<QuizResult|null>(null);
   const [demo,setDemo]=useState(false);const [demoSteps,setDemoSteps]=useState([false,false,false,false]);
@@ -133,7 +133,8 @@ function CampusContent({scope,hasProfile,lang}:{scope:string;hasProfile:boolean;
     {title:c.profile,note:hasProfile?`${c.profileNote}\n${c.localProfile}`:c.profileNote,icon:'user' as const,action:c.openProfile,onPress:()=>router.push(hasProfile?'/(tabs)/profile':'/register')},
   ];
   const courseRoutes=['/explore','/film-trails','/food'] as const;
-  return <V2PreviewScreen title={c.title} subtitle={c.subtitle}>
+  return <V2PreviewScreen title={lang==='fr'?'Entraînement':'Practice'} subtitle={c.subtitle}>
+    <Button secondary icon="arrow-left" label={lang==='fr'?'Retour au Campus':'Back to Campus'} onPress={exitPractice}/>
     <View style={s.logoPanel}><Image source={require('@/assets/images/nazli-campus-logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nazli Tech School"/></View>
     <View style={s.hero}>
       <LinearGradient colors={['#35133F','#120815']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>

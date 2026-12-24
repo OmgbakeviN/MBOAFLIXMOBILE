@@ -1,3 +1,4 @@
+import { ActivityNote } from '@/features/campus/ActivityNote';
 import { useCatalog } from '@/hooks/useCatalog';
 import React from 'react';
 
@@ -131,6 +132,7 @@ function CultureDetail({ item }: { item: CultureItem }) {
       region={item.region ? localizedText(item.region) : undefined}
       onBack={() => router.back()}
     >
+      <ActivityNote kind="culture" id={item.id} />
       <InfoSection title={t('details.about')}>
         <Text style={styles.bodyText}>
           {cultureDescription(t, item)}

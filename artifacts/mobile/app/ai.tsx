@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   suggestionText: { flex: 1, color: 'rgba(255,255,255,0.67)', fontSize: 11, lineHeight: 16 },
   suggestionArrow: { color: 'rgba(255,255,255,0.30)', fontSize: 22 },
   composerWrapper: { overflow: 'hidden', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)' },
-  composerTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(8,8,8,0.75)' },
+  composerTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,8,8,0.75)' },
   composer: { minHeight: 76, flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
   input: { flex: 1, minHeight: 50, maxHeight: 120, borderRadius: 19, color: '#FFF', fontSize: 13, lineHeight: 19, paddingHorizontal: 15, paddingTop: 14, paddingBottom: 12, backgroundColor: 'rgba(255,255,255,0.045)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)' },
   sendButton: { width: 50, height: 50, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.gold },
